@@ -1,7 +1,7 @@
 # CHECKPOINT — Gestor de Presupuestos
 
 > **Para retomar:** decile a Hermes **"leelo"** y este archivo lo pone al día.
-> Última actualización: 2026-08-01 · commit `9aa2203` (post-PresupuestoService)
+> Última actualización: 2026-08-01 · commit `f8cf30d` (post-migraciones)
 
 ---
 
@@ -48,7 +48,7 @@ git log --oneline
   b90b54c  Estado inicial: gestor de presupuestos odontologicos (WPF/.NET 9)
 
 dotnet build  → Compilación correcta, 0 errores
-dotnet test   → Superado: 55, Total: 55 (26 original + 15 UiHelpers + 3 RepositoryBase + 11 PresupuestoService)
+dotnet test   → Superado: 58, Total: 58 (26 original + 15 UiHelpers + 3 RepositoryBase + 11 PresupuestoService + 3 migraciones)
 git status    → sucio: solo cambios del CHECKPOINT.md pendientes de commit
 ```
 
@@ -115,7 +115,7 @@ Del análisis del grafo, en orden de retorno:
 | 1 | `UiHelpers` estático — **HECHO (parcial)** ver nota | 1 h | 🟢 solo 2 de 5 eran realmente puras |
 | 2 | `RepositoryBase<T>` — **HECHO** ver nota | 3 h | 🟠 −569/+183 LOC en repos |
 | 3 | Partir `PresupuestoService` — **HECHO** ver nota | 1 día | 🟠 3 responsabilidades separadas, testeable |
-| 4 | Migraciones EF + `appsettings.json` | 2 h | 🟡 antes de producción |
+| 4 | Migraciones EF + `appsettings.json` — **HECHO** ver nota | 2 h | 🟡 listo para producción |
 | 5 | MVVM por pestaña | 3-4 días | 🟡 el refactor grande |
 
 ### Detalle de los pendientes
@@ -173,7 +173,33 @@ público idéntico (cero cambios en `Controller` ni `Program.cs`):
   el beneficio es separación de responsabilidades y testeabilidad de `CalculadoraSaldos`, no
   menos código. `PresupuestoService` en sí bajó de 309 a 274.
 
-**4.** `Program.cs` usa `EnsureCreated()`, que impide migraciones. `EntityFrameworkCore.Tools` ya está instalado. Connection string hardcodeada en `DatabaseConfig.ConnectionString` (sin password, usa `Trusted_Connection`).
+**4. Migraciones EF + `appsettings.json` — HECHO (2026-08-01, sesión "procede")**
+- `dotnet-ef` 9.0.2 instalado globalmente (`dotnet tool install --global dotnet-ef`).
+- `appsettings.json` con `ConnectionStrings:BudgetManagerDb`. `DatabaseConfig` lo lee con
+  `System.Text.Json` (cero nuevas dependencias) y tiene **fallback** al valor hardcodeado si
+  el archivo falta/rompe. Se copia al output (`CopyToOutputDirectory`).
+- `Program.cs`: `EnsureCreated()` -> `Migrate()` (try/catch + aviso, igual que antes).
+- `Microsoft.EntityFrameworkCore.Design` agregado al csproj (requerido por `dotnet ef`).
+- **Hallazgo crítico y resuelto**: EF Core 9 genera `datetime2` por defecto en migraciones,
+  pero `EnsureCreated` (que creó las tablas de dev) generó `datetime`. La comparación de
+  esquemas con `INFORMATION_SCHEMA` entre la BD de dev y una BD de prueba (`_MigTest`) mostró
+  esas 3 columnas de fecha distintas (`fecha_pago`, `fecha_registro`, `fecha_limite`). Se
+  forzó `HasColumnType("datetime")` en las 3 para que `InitialCreate` reproduzca EXACTAMENTE
+  el esquema existente (recomparación: 32/32 columnas idénticas, 0 diferencias).
+- **Aplicación sin pérdida de datos**: como la BD de dev ya tenía tablas (vía `EnsureCreated`),
+  aplicar `InitialCreate` hubiera fallado (`CREATE TABLE` duplicado). Se sembró
+  `__EFMigrationsHistory` con `InitialCreate` (solo metadatos, inocuo) en `BudgetManagerDb`.
+  Verificado: la app arranca con `Migrate()`, datos intactos (10 clientes, 11 presupuestos,
+  32 cuotas, 6 pagos, 5 anotaciones), 1 fila en `__EFMigrationsHistory`.
+- **IMPORTANTE para futuras migraciones**: el modelo ahora usa `datetime` explícito. Si se
+  agrega una columna de fecha nueva, especificar `HasColumnType("datetime")` para mantener
+  coherencia con el esquema dev. No usar `dotnet ef database update` directo sobre dev sin
+  antes regenerar/sembrar el historial.
+- Tests: `BudgetManager.Tests/MigrationsTests.cs` (3 guardas: modelo compila, InitialCreate
+  existe en el ensamblado, DatabaseConfig devuelve connection string).
+- Build: 0 errores. Tests: 58/58. App levantada y responde con `Migrate()`.
+- **Nota honesta**: el beneficio es estar listo para producción (esquema versionado). El
+  riesgo manejado fue el mismatch `datetime`/`datetime2` y no destruir datos existentes.
 
 **5. MVVM** — `MainWindow.xaml.cs` tiene 1014 LOC y ~32 handlers; es el god node del grafo (104 aristas). Ya recibe los controllers por constructor, así que media pelea está ganada. Agrupación natural: `ClientesViewModel`, `PresupuestosViewModel`, `PagosViewModel`, `AlertasViewModel`. `CommunityToolkit.Mvvm` encaja bien.
 
