@@ -1,65 +1,26 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using BudgetManager.Exceptions;
-using BudgetManager.Models.Entities;
-using BudgetManager.Models.DTOs;
 using BudgetManager.Models.Data;
+using BudgetManager.Models.DTOs;
+using BudgetManager.Models.Entities;
 using BudgetManager.Repositories.Interfaces;
 
 namespace BudgetManager.Repositories.Implementations
 {
-    public class PresupuestoRepository : IPresupuestoRepository
+    public class PresupuestoRepository : RepositoryBase<Presupuesto>, IPresupuestoRepository
     {
         public async Task<Presupuesto?> GetByIdAsync(int id, BudgetDbContext? context = null)
-        {
-            bool isLocal = context == null;
-            var db = context ?? new BudgetDbContext();
-            try
-            {
-                return await db.Presupuestos
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(p => p.Id == id);
-            }
-            catch (Exception ex) when (ex is not RepositoryException)
-            {
-                throw new RepositoryException($"Error al consultar presupuesto por ID ({id}).", ex);
-            }
-            finally
-            {
-                if (isLocal) await db.DisposeAsync();
-            }
-        }
+            => await GetByIdInternalAsync(id, context, $"Error al consultar presupuesto por ID ({id}).");
 
         public async Task<IEnumerable<Presupuesto>> GetAllActiveAsync(BudgetDbContext? context = null)
-        {
-            bool isLocal = context == null;
-            var db = context ?? new BudgetDbContext();
-            try
-            {
-                return await db.Presupuestos
-                    .AsNoTracking()
-                    .ToListAsync();
-            }
-            catch (Exception ex) when (ex is not RepositoryException)
-            {
-                throw new RepositoryException("Error al consultar presupuestos activos.", ex);
-            }
-            finally
-            {
-                if (isLocal) await db.DisposeAsync();
-            }
-        }
+            => await GetAllInternalAsync(null, context, "Error al consultar presupuestos activos.");
 
         public async Task<IEnumerable<PresupuestoDetalleDto>> GetDetallesActiveAsync(BudgetDbContext? context = null)
         {
-            bool isLocal = context == null;
-            var db = context ?? new BudgetDbContext();
-            try
-            {
-                return await db.Presupuestos
+            return await ExecuteAsync(async db =>
+                await db.Presupuestos
                     .AsNoTracking()
                     .OrderByDescending(p => p.Id)
                     .Select(p => new PresupuestoDetalleDto
@@ -74,23 +35,12 @@ namespace BudgetManager.Repositories.Implementations
                         TotalPagado = p.Pagos.Sum(pg => (decimal?)pg.MontoPagado) ?? 0m,
                         MesAviso = p.MesAviso
                     })
-                    .ToListAsync();
-            }
-            catch (Exception ex) when (ex is not RepositoryException)
-            {
-                throw new RepositoryException("Error al obtener el listado detallado de presupuestos.", ex);
-            }
-            finally
-            {
-                if (isLocal) await db.DisposeAsync();
-            }
+                    .ToListAsync(), "Error al obtener el listado detallado de presupuestos.", context);
         }
 
         public async Task<PagedResult<PresupuestoDetalleDto>> GetDetallesPagedAsync(int pageNumber, int pageSize, BudgetDbContext? context = null)
         {
-            bool isLocal = context == null;
-            var db = context ?? new BudgetDbContext();
-            try
+            return await ExecuteAsync(async db =>
             {
                 var query = db.Presupuestos
                     .AsNoTracking()
@@ -116,24 +66,13 @@ namespace BudgetManager.Repositories.Implementations
                     .ToListAsync();
 
                 return new PagedResult<PresupuestoDetalleDto>(items, totalCount, pageNumber, pageSize);
-            }
-            catch (Exception ex) when (ex is not RepositoryException)
-            {
-                throw new RepositoryException("Error al realizar la consulta paginada de presupuestos.", ex);
-            }
-            finally
-            {
-                if (isLocal) await db.DisposeAsync();
-            }
+            }, "Error al realizar la consulta paginada de presupuestos.", context);
         }
 
         public async Task<IEnumerable<PresupuestoDetalleDto>> GetAlertasMesActualAsync(int mes, BudgetDbContext? context = null)
         {
-            bool isLocal = context == null;
-            var db = context ?? new BudgetDbContext();
-            try
-            {
-                return await db.Presupuestos
+            return await ExecuteAsync(async db =>
+                await db.Presupuestos
                     .AsNoTracking()
                     .Where(p => p.MesAviso == mes)
                     .OrderByDescending(p => p.Id)
@@ -149,43 +88,15 @@ namespace BudgetManager.Repositories.Implementations
                         TotalPagado = p.Pagos.Sum(pg => (decimal?)pg.MontoPagado) ?? 0m,
                         MesAviso = p.MesAviso
                     })
-                    .ToListAsync();
-            }
-            catch (Exception ex) when (ex is not RepositoryException)
-            {
-                throw new RepositoryException($"Error al consultar alertas para el mes ({mes}).", ex);
-            }
-            finally
-            {
-                if (isLocal) await db.DisposeAsync();
-            }
+                    .ToListAsync(), $"Error al consultar alertas para el mes ({mes}).", context);
         }
 
         public async Task<int> InsertAsync(Presupuesto presupuesto, BudgetDbContext? context = null)
-        {
-            bool isLocal = context == null;
-            var db = context ?? new BudgetDbContext();
-            try
-            {
-                db.Presupuestos.Add(presupuesto);
-                await db.SaveChangesAsync();
-                return presupuesto.Id;
-            }
-            catch (Exception ex) when (ex is not RepositoryException)
-            {
-                throw new RepositoryException("Error al registrar presupuesto en la base de datos.", ex);
-            }
-            finally
-            {
-                if (isLocal) await db.DisposeAsync();
-            }
-        }
+            => await InsertInternalAsync(presupuesto, context, "Error al registrar presupuesto en la base de datos.");
 
         public async Task<int> UpdateAsync(Presupuesto presupuesto, BudgetDbContext? context = null)
         {
-            bool isLocal = context == null;
-            var db = context ?? new BudgetDbContext();
-            try
+            return await ExecuteAsync(async db =>
             {
                 var existing = await db.Presupuestos.FindAsync(presupuesto.Id);
                 if (existing == null) return 0;
@@ -200,60 +111,14 @@ namespace BudgetManager.Repositories.Implementations
                 existing.Activo = presupuesto.Activo;
 
                 return await db.SaveChangesAsync();
-            }
-            catch (Exception ex) when (ex is not RepositoryException)
-            {
-                throw new RepositoryException($"Error al actualizar presupuesto ID ({presupuesto.Id}).", ex);
-            }
-            finally
-            {
-                if (isLocal) await db.DisposeAsync();
-            }
+            }, $"Error al actualizar presupuesto ID ({presupuesto.Id}).", context);
         }
 
         public async Task<int> SoftDeleteAsync(int id, BudgetDbContext? context = null)
-        {
-            bool isLocal = context == null;
-            var db = context ?? new BudgetDbContext();
-            try
-            {
-                var existing = await db.Presupuestos.FindAsync(id);
-                if (existing == null) return 0;
-
-                db.Presupuestos.Remove(existing);
-                return await db.SaveChangesAsync();
-            }
-            catch (Exception ex) when (ex is not RepositoryException)
-            {
-                throw new RepositoryException($"Error al desactivar presupuesto ID ({id}).", ex);
-            }
-            finally
-            {
-                if (isLocal) await db.DisposeAsync();
-            }
-        }
+            => await SoftDeleteInternalAsync(id, context, $"Error al desactivar presupuesto ID ({id}).");
 
         public async Task<int> SoftDeleteByClienteIdAsync(int clienteId, BudgetDbContext? context = null)
-        {
-            bool isLocal = context == null;
-            var db = context ?? new BudgetDbContext();
-            try
-            {
-                var list = await db.Presupuestos.Where(p => p.IdCliente == clienteId).ToListAsync();
-                foreach (var item in list)
-                {
-                    db.Presupuestos.Remove(item);
-                }
-                return await db.SaveChangesAsync();
-            }
-            catch (Exception ex) when (ex is not RepositoryException)
-            {
-                throw new RepositoryException($"Error al desactivar presupuestos del cliente ID ({clienteId}).", ex);
-            }
-            finally
-            {
-                if (isLocal) await db.DisposeAsync();
-            }
-        }
+            => await SoftDeleteWhereInternalAsync(p => p.IdCliente == clienteId, context,
+                $"Error al desactivar presupuestos del cliente ID ({clienteId}).");
     }
 }
