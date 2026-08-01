@@ -1,7 +1,7 @@
 # CHECKPOINT — Gestor de Presupuestos
 
 > **Para retomar:** decile a Hermes **"leelo"** y este archivo lo pone al día.
-> Última actualización: 2026-08-01 · commit `cef2f37`
+> Última actualización: 2026-08-01 · commit `aa00f9e` (post-UiHelpers, sin commitear)
 
 ---
 
@@ -48,8 +48,8 @@ git log --oneline
   b90b54c  Estado inicial: gestor de presupuestos odontologicos (WPF/.NET 9)
 
 dotnet build  → Compilación correcta, 0 errores
-dotnet test   → Superado: 26, Total: 26
-git status    → limpio
+dotnet test   → Superado: 41, Total: 41 (26 originales + 15 de UiHelpers)
+git status    → sucio: cambios de UiHelpers sin commitear (ver sección 5.1)
 ```
 
 Único warning: `WindowsFontResolver.cs(85,20): CS8603` — **preexistente**, no lo introduje yo.
@@ -112,7 +112,7 @@ Del análisis del grafo, en orden de retorno:
 
 | # | Acción | Esfuerzo | Impacto |
 |---|---|---|---|
-| 1 | `UiHelpers` estático (5 métodos utilitarios de `MainWindow`) | 1 h | 🟢 quick win, −150 líneas |
+| 1 | `UiHelpers` estático — **HECHO (parcial)** ver nota | 1 h | 🟢 solo 2 de 5 eran realmente puras |
 | 2 | `RepositoryBase<T>` | 3 h | 🟠 −60 % código repos |
 | 3 | Partir `PresupuestoService` (god object, 10 de 19 métodos) | 1 día | 🟠 testeabilidad |
 | 4 | Migraciones EF + `appsettings.json` | 2 h | 🟡 antes de producción |
@@ -120,7 +120,21 @@ Del análisis del grafo, en orden de retorno:
 
 ### Detalle de los pendientes
 
-**1. `UiHelpers`** — `LimpiarEditor`, `LimpiarCamposCuotasEdit`, `RefrescarTodo`, `SetComboBoxSelectedText`, `DecimalTextBox_PreviewTextInput` son utilidades puras. Sacarlas no toca arquitectura.
+**1. `UiHelpers` — CORREGIDO (2026-08-01, sesión "leelo")**
+El checkpoint original decía que las 5 funciones eran "utilidades puras". **Falso para 3 de 5** (verificado leyendo los cuerpos):
+- `LimpiarEditor` escribe campos de instancia (`_currentEditBudgetId`, etc.) y toca ~18 controles → pertenece al refactor MVVM (#5).
+- `LimpiarCamposCuotasEdit` toca 12 controles del Window → idem.
+- `RefrescarTodo` llama a `CargarListadoGrid`/`EjecutarAlertaOnLoad` (controllers, paginación) → no es puro.
+
+Las **2 realmente puras** se extrajeron a `BudgetManager/Helpers/UiHelpers.cs` (static, sin estado de instancia):
+- `EsEntradaDecimalValida(string?)` — lógica pura del filtro de inputs numéricos.
+- `HandleDecimalPreviewTextInput(object, TextCompositionEventArgs)` — wrapper que setea `e.Handled`.
+- `IndicePorTexto(IList, string?)` — lógica pura de búsqueda en el combo.
+- `SetComboBoxSelectedText(ComboBox?, string?)` — delega en `IndicePorTexto`.
+
+`MainWindow.xaml.cs` ahora delega vía `UiHelpers.*` (4 call sites de combo + el handler de decimales).
+**No se ganaron las −150 líneas prometidas**: las 3 impuras quedaron en `MainWindow` porque moverlas empeoraría el código. Ganancia real: ~40 líneas movidas + tests.
+Tests nuevos: `BudgetManager.Tests/UiHelpersTests.cs` (15 casos, `Xunit.StaFact` para los que tocan objetos WPF; `EsEntradaDecimalValida` no necesita STA). `Xunit.StaFact` 1.1.11 agregado al csproj de tests.
 
 **2. `RepositoryBase<T>`** — CRUD duplicado: `InsertAsync` ×5, `SoftDeleteByClienteIdAsync` ×4, `GetByIdAsync` ×3, `GetAllActiveAsync` ×3, `SoftDeleteAsync` ×3, `GetPagedAsync` ×2.
 
