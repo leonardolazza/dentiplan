@@ -1,7 +1,7 @@
 # CHECKPOINT — Gestor de Presupuestos
 
 > **Para retomar:** decile a Hermes **"leelo"** y este archivo lo pone al día.
-> Última actualización: 2026-08-01 · commit `f8cf30d` (post-migraciones)
+> Última actualización: 2026-08-01 · commit `36bf4af` (post-migraciones) — #5 MVVM planificado, falta ejecutar
 
 ---
 
@@ -116,7 +116,7 @@ Del análisis del grafo, en orden de retorno:
 | 2 | `RepositoryBase<T>` — **HECHO** ver nota | 3 h | 🟠 −569/+183 LOC en repos |
 | 3 | Partir `PresupuestoService` — **HECHO** ver nota | 1 día | 🟠 3 responsabilidades separadas, testeable |
 | 4 | Migraciones EF + `appsettings.json` — **HECHO** ver nota | 2 h | 🟡 listo para producción |
-| 5 | MVVM por pestaña | 3-4 días | 🟡 el refactor grande |
+| 5 | MVVM por pestaña — **PLANIFICADO** (ver detalle; falta ejecutar Paso A en sesión dedicada) | 3-4 días | 🟡 el refactor grande |
 
 ### Detalle de los pendientes
 
@@ -201,7 +201,35 @@ público idéntico (cero cambios en `Controller` ni `Program.cs`):
 - **Nota honesta**: el beneficio es estar listo para producción (esquema versionado). El
   riesgo manejado fue el mismatch `datetime`/`datetime2` y no destruir datos existentes.
 
-**5. MVVM** — `MainWindow.xaml.cs` tiene 1014 LOC y ~32 handlers; es el god node del grafo (104 aristas). Ya recibe los controllers por constructor, así que media pelea está ganada. Agrupación natural: `ClientesViewModel`, `PresupuestosViewModel`, `PagosViewModel`, `AlertasViewModel`. `CommunityToolkit.Mvvm` encaja bien.
+**5. MVVM por pestaña** — `MainWindow.xaml.cs` tiene 999 LOC y ~30 handlers; es el god node del grafo.
+Ya recibe los 4 Controllers por constructor, así que media pelea está ganada. Los Controllers
+devuelven `Result<T>` (`Success`, `Data`, `Message`, `Errors`). Agrupación natural de handlers
+(mapeada del código real):
+
+- **Grupo Presupuestos (alta/listado/filtro/paginación/alertas)**: `MainWindow_Loaded`,
+  `RefrescarTodo`, `CargarListadoGrid`, `AplicarFiltroPresupuestos`, `TxtPagoBuscar_TextChanged`,
+  `TxtPresMonto_TextChanged`, `CmbPageSize_SelectionChanged`, `*`Pagina*`, `EjecutarAlertaOnLoad`,
+  `*`Alertas*`, `ConectarAutocompletado*`, `SugerirMonto`, `CargarMeses`, `InicializarFechasPlanPagos`,
+  `CargarLogotipo`/`BuscarLogoPath`, `DecimalTextBox_PreviewTextInput` (ya delegado a UiHelpers).
+- **Grupo Editor de presupuesto**: `DgvPresupuestos_SelectionChanged`, `CargarPresupuestoEnEditor`,
+  `LimpiarCamposCuotasEdit`, `RecargarAnotaciones`, `TxtEditDni_TextChanged`, `LimpiarEditor`,
+  `GuardarUnificado_Click`, `GuardarEdicion_Click`, `CancelarEdicion_Click`, `EliminarCliente_Click`,
+  `RegistrarPago_Click`, `AgregarAnotacion_Click`, `ExportarPdf_Click`.
+
+**Estrategia recomendada (NO big-bang, por fases con verificación real):**
+- Paso A (bajo riesgo, alto valor): extraer la lógica de orquestación a **clases de coordinación**
+  por dominio (`PresupuestosCoordinator`, `EditorCoordinator`) que reciben los Controllers y operan
+  sobre la ventana vía una interfaz mínima (`IEditorView`/`IPresupuestosView`). Baja MainWindow de
+  ~999 a ~200 LOC sin tocar el `.xaml`. Testeable con mocks de Controllers + stub de la vista.
+- Paso B (medio riesgo): introducir `CommunityToolkit.Mvvm` (NO está en el csproj hoy; requiere
+  `dotnet add package`). Convertir los coordinadores en ViewModels con `ObservableObject`/`RelayCommand`
+  y bindear el `.xaml` a ellos (cambiar `x:Name` + code-behind por `DataContext` + `{Binding}`).
+- Paso C: mover validación de UI a los ViewModels; los DTOs ya usan FluentValidation en el Controller.
+- **Riesgo principal**: el `.xaml` usa `Visibility=Collapsed` en TabItems y navegación por
+  `tabForms.SelectedIndex` (ver CHECKPOINT §0). Cualquier migración a MVVM debe preservar ese
+  comportamiento (la pestaña "Editar" se llega seleccionando una fila, no es clickeable).
+- **No hacer en esta sesión**: el MVVM completo es trabajo de 3-4 días; conviene sesión dedicada.
+  Esta nota existe para que la próxima sesión arranque por el Paso A.
 
 ### Deuda menor
 - `Cuota` es la única entidad sin Service ni Controller (`ICuotaRepository` lo usan `PresupuestoService` y `ClienteService` directo). Decidir: ¿agregado hijo del presupuesto, o entidad de primera clase? Ahora está a mitad de camino.
