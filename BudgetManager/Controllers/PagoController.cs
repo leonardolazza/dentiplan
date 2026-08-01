@@ -1,0 +1,67 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using FluentValidation;
+using BudgetManager.Exceptions;
+using BudgetManager.Models.DTOs;
+using BudgetManager.Services.Interfaces;
+
+namespace BudgetManager.Controllers
+{
+    public class PagoController
+    {
+        private readonly IPagoService _pagoService;
+        private readonly IValidator<CreatePagoDto> _createPagoValidator;
+
+        public PagoController(
+            IPagoService pagoService,
+            IValidator<CreatePagoDto> createPagoValidator)
+        {
+            _pagoService = pagoService;
+            _createPagoValidator = createPagoValidator;
+        }
+
+        public async Task<OperationResult<IEnumerable<PagoDto>>> GetAllActiveAsync()
+        {
+            try
+            {
+                var pagos = await _pagoService.GetAllActiveAsync();
+                return OperationResult<IEnumerable<PagoDto>>.Ok(pagos);
+            }
+            catch (AppException appEx)
+            {
+                return OperationResult<IEnumerable<PagoDto>>.Fail(appEx.Message);
+            }
+            catch (Exception ex)
+            {
+                return OperationResult<IEnumerable<PagoDto>>.Fail($"Error al obtener pagos: {ex.Message}");
+            }
+        }
+
+        public async Task<OperationResult<bool>> RegistrarPagoAsync(CreatePagoDto dto)
+        {
+            try
+            {
+                var validationResult = await _createPagoValidator.ValidateAsync(dto);
+                if (!validationResult.IsValid)
+                {
+                    var errors = validationResult.Errors.Select(e => e.ErrorMessage).ToList();
+                    return OperationResult<bool>.Fail("Validación fallida al registrar pago.", errors);
+                }
+
+                bool ok = await _pagoService.RegistrarPagoAsync(dto);
+                if (ok) return OperationResult<bool>.Ok(true, "Pago registrado con éxito.");
+                return OperationResult<bool>.Fail("No se pudo registrar el pago.");
+            }
+            catch (AppException appEx)
+            {
+                return OperationResult<bool>.Fail(appEx.Message);
+            }
+            catch (Exception ex)
+            {
+                return OperationResult<bool>.Fail($"Error al registrar el pago: {ex.Message}");
+            }
+        }
+    }
+}

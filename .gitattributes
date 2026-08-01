@@ -1,0 +1,25 @@
+## Normalización de fin de línea: evita ruido CRLF/LF entre equipos
+* text=auto
+
+## Código fuente — siempre CRLF en el working copy (Windows/VS)
+*.cs      text eol=crlf
+*.xaml    text eol=crlf
+*.csproj  text eol=crlf
+*.sln     text eol=crlf
+*.config  text eol=crlf
+*.sql     text eol=crlf
+
+## Texto multiplataforma
+*.md      text eol=lf
+*.json    text eol=lf
+*.yml     text eol=lf
+*.gitignore text eol=lf
+
+## Binarios — nunca tocar
+*.pdf     binary
+*.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.ico     binary
+*.dll     binary
+*.exe     binary

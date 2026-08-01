@@ -1,0 +1,18 @@
+Rol: Senior .NET Developer.
+Tarea: Implementar la generación de un PDF ultra-simple y de bajo consumo de recursos para el Gestor de Presupuestos (C# WPF), mostrando únicamente los datos esenciales del trabajo.
+
+Lógica de Negocio y UI Requerida:
+1. Enfoque Liviano: Utilizar una solución de fácil implementación y bajo impacto (como la librería ligera PdfSharp, o la impresión nativa de `FlowDocument` a PDF de WPF) para evitar dependencias pesadas.
+2. UI (XAML): Agregar un único botón "Exportar Presupuesto" en la vista. No agregar selectores de pago, cuotas ni campos financieros extra.
+3. Estructura Minimalista del PDF: El documento debe dibujarse con una estructura limpia y contener exclusivamente:
+   - Título simple: "PRESUPUESTO".
+   - Datos del Cliente: Nombre y Contacto.
+   - Detalle del Trabajo: La descripción extensa (asegurando el soporte para múltiples líneas o TextWrapping).
+   - Costo: El Monto Total presupuestado.
+4. Manejo de Archivo: Al accionar el botón, abrir un `SaveFileDialog` para elegir destino, guardar el PDF y abrirlo automáticamente con el visor por defecto usando `Process.Start`.
+
+Entregables solicitados:
+1. Código C# (.cs) de la clase/método que dibuja y genera el PDF de forma minimalista.
+2. Código C# (.cs) del evento del botón que recolecta los datos de la vista (Cliente, Descripción, Monto) y ejecuta la generación.
+
+Restricción: Output estrictamente técnico y directo. Solo código limpio y optimizado. NO GENERAR texto introductorio, conclusiones, ni pasos de instalación de dependencias. Es OBLIGATORIO incluir comentarios DENTRO del código explicando las coordenadas o el posicionamiento del texto al dibujar el documento.
