@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using BudgetManager.Exceptions;
 using BudgetManager.Models.Entities;
@@ -10,6 +8,12 @@ using BudgetManager.Services.Interfaces;
 
 namespace BudgetManager.Services.Implementations
 {
+    /// <summary>
+    /// Fachada que implementa IPresupuestoService. Conserva los comandos de escritura
+    /// (con transacción vía IUnitOfWork) y delega las lecturas a PresupuestoQueryService
+    /// y el cálculo de saldos a CalculadoraSaldos. El constructor público es idéntico al
+    /// original para no alterar Program.cs ni el Controller.
+    /// </summary>
     public class PresupuestoService : IPresupuestoService
     {
         private readonly IClienteRepository _clienteRepository;
@@ -17,6 +21,7 @@ namespace BudgetManager.Services.Implementations
         private readonly IPagoRepository _pagoRepository;
         private readonly ICuotaRepository _cuotaRepository;
         private readonly IUnitOfWorkFactory _uowFactory;
+        private readonly PresupuestoQueryService _query;
 
         public PresupuestoService(
             IClienteRepository clienteRepository,
@@ -30,66 +35,26 @@ namespace BudgetManager.Services.Implementations
             _pagoRepository = pagoRepository;
             _cuotaRepository = cuotaRepository;
             _uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
+            _query = new PresupuestoQueryService(presupuestoRepository, cuotaRepository);
         }
 
-        public async Task<PresupuestoDto?> GetByIdAsync(int id)
-        {
-            if (id <= 0)
-                throw new ValidationException("El ID del presupuesto debe ser mayor a cero.");
+        // ---- Lecturas (delegadas a PresupuestoQueryService) ----
 
-            var p = await _presupuestoRepository.GetByIdAsync(id);
-            if (p == null) return null;
+        public Task<PresupuestoDto?> GetByIdAsync(int id) => _query.GetByIdAsync(id);
 
-            return new PresupuestoDto
-            {
-                Id = p.Id,
-                IdCliente = p.IdCliente,
-                Descripcion = p.Descripcion,
-                MontoTotal = p.MontoTotal,
-                MesAviso = p.MesAviso,
-                Tratamiento = p.Tratamiento,
-                Estado = p.Estado,
-                Doctor = p.Doctor,
-                ValidezDias = p.ValidezDias ?? 15,
-                Activo = p.Activo
-            };
-        }
+        public Task<IEnumerable<CuotaDto>> ObtenerCuotasPorPresupuestoIdAsync(int presupuestoId)
+            => _query.ObtenerCuotasPorPresupuestoIdAsync(presupuestoId);
 
-        public async Task<IEnumerable<CuotaDto>> ObtenerCuotasPorPresupuestoIdAsync(int presupuestoId)
-        {
-            if (presupuestoId <= 0)
-                throw new ValidationException("El ID del presupuesto debe ser mayor a cero.");
+        public Task<IEnumerable<PresupuestoDetalleDto>> GetListadoGeneralAsync()
+            => _query.GetListadoGeneralAsync();
 
-            var cuotas = await _cuotaRepository.GetByPresupuestoIdAsync(presupuestoId);
-            return cuotas.Select(c => new CuotaDto
-            {
-                Id = c.Id,
-                IdPresupuesto = c.IdPresupuesto,
-                Concepto = c.Concepto,
-                FechaLimite = c.FechaLimite,
-                Monto = c.Monto,
-                Modalidad = c.Modalidad,
-                Activo = c.Activo
-            });
-        }
+        public Task<PagedResult<PresupuestoDetalleDto>> GetDetallesPagedAsync(int pageNumber, int pageSize)
+            => _query.GetDetallesPagedAsync(pageNumber, pageSize);
 
-        public async Task<IEnumerable<PresupuestoDetalleDto>> GetListadoGeneralAsync()
-        {
-            return await _presupuestoRepository.GetDetallesActiveAsync();
-        }
+        public Task<IEnumerable<PresupuestoDetalleDto>> GetAlertasMesActualAsync()
+            => _query.GetAlertasMesActualAsync();
 
-        public async Task<PagedResult<PresupuestoDetalleDto>> GetDetallesPagedAsync(int pageNumber, int pageSize)
-        {
-            if (pageNumber < 1) pageNumber = 1;
-            if (pageSize < 1) pageSize = 10;
-            return await _presupuestoRepository.GetDetallesPagedAsync(pageNumber, pageSize);
-        }
-
-        public async Task<IEnumerable<PresupuestoDetalleDto>> GetAlertasMesActualAsync()
-        {
-            int mesActual = DateTime.Now.Month;
-            return await _presupuestoRepository.GetAlertasMesActualAsync(mesActual);
-        }
+        // ---- Comandos (escritura con transacción) ----
 
         public async Task<int> GuardarPresupuestoAsync(CreatePresupuestoDto dto)
         {
@@ -269,7 +234,7 @@ namespace BudgetManager.Services.Implementations
                 throw new NotFoundException($"El presupuesto ID {idPresupuesto} no existe.");
 
             decimal totalPagado = await _pagoRepository.GetTotalPagadoByPresupuestoIdAsync(idPresupuesto);
-            return presupuesto.MontoTotal - totalPagado;
+            return CalculadoraSaldos.CalcularSaldoPendiente(presupuesto.MontoTotal, totalPagado);
         }
 
         public async Task<bool> EliminarPresupuestoAsync(int idPresupuesto)
