@@ -103,6 +103,8 @@ namespace BudgetManager.Tests
         public int VecesRecargarAnotaciones = 0;
         public int VecesMostrarInfo = 0;
         public int VecesMostrarAdvertencia = 0;
+        public int VecesMostrarError = 0;
+        public int VecesAbrirArchivo = 0;
         public int UltimaPestana = -1;
         public int EdicionPresupuestoIdDevuelto = 1;
         public int EdicionClienteIdDevuelto = 1;
@@ -111,6 +113,11 @@ namespace BudgetManager.Tests
         public decimal EdicionMontoPagoDevuelto = 50m;
         public string EdicionNuevaAnotacionDevuelta = "nueva";
         public UpdatePresupuestoDto DatoEdicionDevuelto = new UpdatePresupuestoDto { Id = 1, IdCliente = 1 };
+
+        // Puntos de extensión para tests específicos (si son null, usa el default).
+        public Func<string, string, bool, bool>? ConfirmarImpl;
+        public Func<string, string?>? SaveDialogImpl;
+        public EditorPdfInput? PdfInputForzado;
 
         public void CargarPresupuesto(PresupuestoDto p, ClienteDto? c, IEnumerable<CuotaDto> cuotas, decimal saldo) => VecesCargarPresupuesto++;
         public void LimpiarCamposCuotas() { }
@@ -125,14 +132,14 @@ namespace BudgetManager.Tests
         public string EdicionNuevoDni => EdicionNuevoDniDevuelto;
         public decimal EdicionMontoPago => EdicionMontoPagoDevuelto;
         public string EdicionNuevaAnotacion => EdicionNuevaAnotacionDevuelta;
-        public EditorPdfInput LeerDatosPdf() => new EditorPdfInput();
-        public string? MostrarSaveFileDialog(string n) => null;
-        public void AbrirArchivo(string p) { }
-        public void MostrarError(string m, string t) { }
+        public EditorPdfInput LeerDatosPdf() => PdfInputForzado ?? new EditorPdfInput();
+        public string? MostrarSaveFileDialog(string n) => SaveDialogImpl?.Invoke(n);
+        public void AbrirArchivo(string p) => VecesAbrirArchivo++;
+        public void MostrarError(string m, string t) => VecesMostrarError++;
         public void MostrarAdvertencia(string m, string t) => VecesMostrarAdvertencia++;
         public void MostrarInfo(string m, string t) => VecesMostrarInfo++;
         public void MostrarTab(int i) => UltimaPestana = i;
-        public bool Confirmar(string m, string t, bool peligroso = false) => true;
+        public bool Confirmar(string m, string t, bool peligroso = false) => ConfirmarImpl?.Invoke(m, t, peligroso) ?? true;
     }
 
     public class CoordinatorTests
