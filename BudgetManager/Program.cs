@@ -1,4 +1,5 @@
 using System;
+using Microsoft.EntityFrameworkCore;
 using BudgetManager.GlobalExceptionHandler;
 using BudgetManager.Models.Data;
 using BudgetManager.Models.DTOs;
@@ -28,12 +29,12 @@ static class Program
         // Registrar el resolvedor de fuentes para PdfSharp 6 en Windows
         PdfSharp.Fonts.GlobalFontSettings.FontResolver = new WindowsFontResolver();
         
-        // Inicializar Entity Framework Core
+        // Inicializar Entity Framework Core (aplica migraciones pendientes)
         try
         {
             using (var context = new BudgetDbContext())
             {
-                context.Database.EnsureCreated();
+                context.Database.Migrate();
             }
         }
         catch (Exception ex)

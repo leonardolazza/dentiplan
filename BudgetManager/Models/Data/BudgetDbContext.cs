@@ -88,7 +88,7 @@ namespace BudgetManager.Models.Data
                 entity.Property(e => e.Id).HasColumnName("id");
                 entity.Property(e => e.IdPresupuesto).HasColumnName("id_presupuesto");
                 entity.Property(e => e.Concepto).HasColumnName("concepto").HasMaxLength(100).IsRequired();
-                entity.Property(e => e.FechaLimite).HasColumnName("fecha_limite");
+                entity.Property(e => e.FechaLimite).HasColumnName("fecha_limite").HasColumnType("datetime");
                 entity.Property(e => e.Monto).HasColumnName("monto").HasColumnType("decimal(18,2)").IsRequired();
                 entity.Property(e => e.Modalidad).HasColumnName("modalidad").HasMaxLength(50).IsRequired();
                 entity.Property(e => e.Activo).HasColumnName("activo").HasDefaultValue(true);
@@ -108,7 +108,7 @@ namespace BudgetManager.Models.Data
                 entity.Property(e => e.Id).HasColumnName("id");
                 entity.Property(e => e.IdPresupuesto).HasColumnName("id_presupuesto");
                 entity.Property(e => e.MontoPagado).HasColumnName("monto_pagado").HasColumnType("decimal(18,2)").IsRequired();
-                entity.Property(e => e.FechaPago).HasColumnName("fecha_pago").IsRequired();
+                entity.Property(e => e.FechaPago).HasColumnName("fecha_pago").HasColumnType("datetime").IsRequired();
                 entity.Property(e => e.Activo).HasColumnName("activo").HasDefaultValue(true);
 
                 entity.HasOne(d => d.Presupuesto)
@@ -126,7 +126,7 @@ namespace BudgetManager.Models.Data
                 entity.Property(e => e.Id).HasColumnName("id");
                 entity.Property(e => e.IdCliente).HasColumnName("id_cliente");
                 entity.Property(e => e.Texto).HasColumnName("anotacion").IsRequired();
-                entity.Property(e => e.FechaRegistro).HasColumnName("fecha_registro").IsRequired();
+                entity.Property(e => e.FechaRegistro).HasColumnName("fecha_registro").HasColumnType("datetime").IsRequired();
                 entity.Property(e => e.Activo).HasColumnName("activo").HasDefaultValue(true);
 
                 entity.HasOne(d => d.Cliente)
