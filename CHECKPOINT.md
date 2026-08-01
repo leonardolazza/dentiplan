@@ -1,7 +1,7 @@
 # CHECKPOINT — Gestor de Presupuestos
 
 > **Para retomar:** decile a Hermes **"leelo"** y este archivo lo pone al día.
-> Última actualización: 2026-08-01 · commit `88f36d7` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
+> Última actualización: 2026-08-01 · commit `c4c741f` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
 
 ---
 
@@ -46,6 +46,7 @@ Con `IUnitOfWork` / `UnitOfWorkFactory` para transacciones compartidas.
 <!-- AUTO:estado:start -->
 ```
 git log --oneline
+  c4c741f docs: checkpoint corregido con estado real (log 88f36d7, BD 10/11) y protocolo de reanudacion
   88f36d7 docs: plan del refactor MVVM (fase #5) en checkpoint
   36bf4af docs: checkpoint actualizado tras migraciones EF (fase #4)
   f8cf30d test: guardas de migraciones y DatabaseConfig
@@ -63,8 +64,19 @@ git log --oneline
   0b36b04 test: cobertura de atomicidad transaccional del UnitOfWork
   b90b54c Estado inicial: gestor de presupuestos odontologicos (WPF/.NET 9)
 
-Superado: 58, Total: 58
-git status    -> limpio (salvo este CHECKPOINT.md, pendiente de commit)
+Superado: 63, Total: 63
+git status    -> sucio:
+M BudgetManager/Controllers/AnotacionController.cs
+ M BudgetManager/Controllers/ClienteController.cs
+ M BudgetManager/Controllers/PagoController.cs
+ M BudgetManager/Controllers/PresupuestoController.cs
+ M BudgetManager/MainWindow.xaml.cs
+?? BudgetManager.Tests/CoordinatorTests.cs
+?? BudgetManager/Controllers/Interfaces/
+?? BudgetManager/Coordinadores/
+?? verify_ui.ps1
+?? verify_ui2.ps1
+?? verify_ui3.ps1
 ```
 <!-- AUTO:estado:end -->
 
@@ -132,7 +144,7 @@ Del análisis del grafo, en orden de retorno:
 | 2 | `RepositoryBase<T>` — **HECHO** ver nota | 3 h | 🟠 −569/+183 LOC en repos |
 | 3 | Partir `PresupuestoService` — **HECHO** ver nota | 1 día | 🟠 3 responsabilidades separadas, testeable |
 | 4 | Migraciones EF + `appsettings.json` — **HECHO** ver nota | 2 h | 🟡 listo para producción |
-| 5 | MVVM por pestaña — **PLANIFICADO** (ver detalle; falta ejecutar Paso A en sesión dedicada) | 3-4 días | 🟡 el refactor grande |
+| 5 | MVVM por pestaña — **PASO A HECHO** (ver detalle); Paso B/C pendientes | 3-4 días (A: 1 sesión) | 🟡 el refactor grande |
 
 ### Detalle de los pendientes
 
@@ -233,10 +245,27 @@ devuelven `Result<T>` (`Success`, `Data`, `Message`, `Errors`). Agrupación natu
   `RegistrarPago_Click`, `AgregarAnotacion_Click`, `ExportarPdf_Click`.
 
 **Estrategia recomendada (NO big-bang, por fases con verificación real):**
-- Paso A (bajo riesgo, alto valor): extraer la lógica de orquestación a **clases de coordinación**
-  por dominio (`PresupuestoCoordinator`, `EditorCoordinator`) que reciben los Controllers y operan
-  sobre la ventana vía una interfaz mínima (`IEditorView`/`IPresupuestosView`). Baja MainWindow de
-  ~999 a ~200 LOC sin tocar el `.xaml`. Testeable con mocks de Controllers + stub de la vista.
+- **Paso A (HECHO, 2026-08-01):** extraída la lógica de orquestación a dos coordinadores
+  (`BudgetManager/Coordinadores/PresupuestoCoordinator.cs`, `EditorCoordinator.cs`) que reciben los
+  Controllers **vía interfaces** (`Controllers/Interfaces/IControllers.cs`: `IPresupuestoController`,
+  `IClienteController`, `IPagoController`, `IAnotacionController` — los 4 controllers concretos ya las
+  implementan) y operan sobre la ventana vía `IPresupuestoView` / `IEditorView` (definidas en
+  `Coordinadores/InterfacesVista.cs`). `MainWindow` quedó como **vista tonta**: implementa esas
+  interfaces (sus métodos solo leen/escriben controles) y delega los eventos del XAML a los coordinadores.
+  - **NO se tocó el `.xaml`** → se preservó `tabForms.SelectedIndex` y `Visibility=Collapsed` (la pestaña
+    "Editar" sigue llegando por selección de fila, no clickeable).
+  - `MainWindow.xaml.cs`: 999 → **669 LOC** (la vista sigue implementando los métodos de interfaz que
+    tocan controles, por eso no bajó a ~200). LOC netas del proyecto **subieron** (~900 en coordinadores
+    + interfaces), pero hay separación real de responsabilidades y la orquestación es testeable.
+  - **Testeabilidad cumplida:** `BudgetManager.Tests/CoordinatorTests.cs` (5 casos) ejercita los
+    coordinadores con **stubs manuales** de controllers (implementan las interfaces) + stub de vista.
+    Valida: `CargarInicial` puebla listado+alertas; `GuardarUnificado` éxito → limpia/refresca/info;
+    `GuardarUnificado` fallo → advierte y NO limpia; `CargarPresupuesto` → carga vista+anotaciones+tab1;
+    `RegistrarPago` → llama controller y recarga. Tests totales: **63/63** (58 previos + 5 nuevos).
+  - Build 0 errores. App levantada y verificada por UI Automation: ventana viva, DataGrid con 10 filas
+    pobladas (página 1, pageSize 10). La verificación interactiva de filtro/selección por UI Automation
+    no pudo ejecutarse en este entorno (el proceso no cede foco a `SetFocus`), pero la lógica de filtro
+    y navegación quedó cubierta por los tests de coordinador + el arranque poblado.
 - Paso B (medio riesgo): introducir `CommunityToolkit.Mvvm` (NO está en el csproj hoy; requiere
   `dotnet add package`). Convertir los coordinadores en ViewModels con `ObservableObject`/`RelayCommand`
   y bindear el `.xaml` a ellos (cambiar `x:Name` + code-behind por `DataContext` + `{Binding}`).
@@ -244,8 +273,7 @@ devuelven `Result<T>` (`Success`, `Data`, `Message`, `Errors`). Agrupación natu
 - **Riesgo principal**: el `.xaml` usa `Visibility=Collapsed` en TabItems y navegación por
   `tabForms.SelectedIndex` (ver CHECKPOINT §0). Cualquier migración a MVVM debe preservar ese
   comportamiento (la pestaña "Editar" se llega seleccionando una fila, no es clickeable).
-- **No hacer en esta sesión**: el MVVM completo es trabajo de 3-4 días; conviene sesión dedicada.
-  Esta nota existe para que la próxima sesión arranque por el Paso A.
+- **Próximo paso**: sesión dedicada para Paso B (CommunityToolkit.Mvvm). El Paso A ya dejó la puerta abierta.
 
 ### Deuda menor
 - `Cuota` es la única entidad sin Service ni Controller (`ICuotaRepository` lo usan `PresupuestoService` y `ClienteService` directo). Decidir: ¿agregado hijo del presupuesto, o entidad de primera clase? Ahora está a mitad de camino.

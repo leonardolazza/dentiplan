@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using FluentValidation;
+using BudgetManager.Controllers.Interfaces;
 using BudgetManager.Exceptions;
 using BudgetManager.Models.DTOs;
 using BudgetManager.Services.Interfaces;
 
 namespace BudgetManager.Controllers
 {
-    public class PagoController
+    public class PagoController : IPagoController
     {
         private readonly IPagoService _pagoService;
         private readonly IValidator<CreatePagoDto> _createPagoValidator;

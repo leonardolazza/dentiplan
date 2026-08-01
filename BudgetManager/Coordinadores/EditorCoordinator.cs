@@ -1,0 +1,243 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using BudgetManager;
+using BudgetManager.Controllers.Interfaces;
+using BudgetManager.Models.DTOs;
+
+namespace BudgetManager.Coordinadores
+{
+    /// <summary>
+    /// Orquestación del grupo "Editor de presupuesto": carga en el editor, guardado unificado,
+    /// eliminación en cascada, registro de pagos, anotaciones y exportación a PDF.
+    /// Opera sobre IEditorView y delega el refresco del listado al PresupuestoCoordinator.
+    /// </summary>
+    public class EditorCoordinator
+    {
+        private readonly IPresupuestoController _presupuestoController;
+        private readonly IClienteController _clienteController;
+        private readonly IPagoController _pagoController;
+        private readonly IAnotacionController _anotacionController;
+        private readonly IEditorView _view;
+        private readonly PresupuestoCoordinator _presupuestoCoordinator;
+
+        public EditorCoordinator(
+            IPresupuestoController presupuestoController,
+            IClienteController clienteController,
+            IPagoController pagoController,
+            IAnotacionController anotacionController,
+            IEditorView view,
+            PresupuestoCoordinator presupuestoCoordinator)
+        {
+            _presupuestoController = presupuestoController;
+            _clienteController = clienteController;
+            _pagoController = pagoController;
+            _anotacionController = anotacionController;
+            _view = view;
+            _presupuestoCoordinator = presupuestoCoordinator;
+        }
+
+        public async Task CargarPresupuestoAsync(int id)
+        {
+            if (id <= 0) return;
+
+            var pRes = await _presupuestoController.GetByIdAsync(id);
+            if (pRes == null || !pRes.Success || pRes.Data == null)
+            {
+                if (pRes != null && !string.IsNullOrEmpty(pRes.Message))
+                    _view.MostrarError($"Error al cargar presupuesto: {pRes.Message}", "Error");
+                return;
+            }
+
+            var p = pRes.Data;
+            var cliRes = await _clienteController.GetByIdAsync(p.IdCliente);
+            var cliente = cliRes?.Data;
+
+            var cuotasRes = await _presupuestoController.ObtenerCuotasPorPresupuestoIdAsync(id);
+            var cuotas = (cuotasRes != null && cuotasRes.Success && cuotasRes.Data != null)
+                ? cuotasRes.Data
+                : new List<CuotaDto>();
+
+            var saldoRes = await _presupuestoController.ObtenerSaldoRestanteAsync(id);
+            decimal saldo = (saldoRes != null && saldoRes.Success) ? saldoRes.Data : 0;
+
+            _view.CargarPresupuesto(p, cliente, cuotas, saldo);
+            await RecargarAnotacionesAsync();
+            _view.MostrarTab(1);
+        }
+
+        public async Task RecargarAnotacionesAsync()
+        {
+            if (_view.EdicionClienteId <= 0) return;
+
+            var res = await _anotacionController.GetByClienteIdAsync(_view.EdicionClienteId);
+            if (res != null && res.Success && res.Data != null)
+                _view.RecargarAnotaciones(res.Data);
+        }
+
+        public async Task GuardarEdicionAsync()
+        {
+            if (_view.EdicionPresupuestoId <= 0) return;
+
+            var dto = _view.LeerDatosEdicion();
+            if (dto == null) return;
+
+            if (dto.NuevoDni != null)
+            {
+                bool acepta = _view.Confirmar(
+                    $"Está a punto de modificar el DNI de este cliente de '{_view.EdicionDniOriginal}' a '{dto.NuevoDni}'.\n¿Está seguro de proceder?",
+                    "Aviso de Cambio de DNI", false);
+                if (!acepta) return;
+            }
+
+            var result = await _presupuestoController.ActualizarUnificadoAsync(dto);
+            if (result == null || !result.Success)
+            {
+                string mensaje = (result != null && result.Errors.Count > 0)
+                    ? string.Join("\n• ", result.Errors.Prepend(result.Message))
+                    : (result?.Message ?? "Error al actualizar presupuesto.");
+                _view.MostrarAdvertencia(mensaje, "Validación");
+                return;
+            }
+
+            _view.LimpiarEditor();
+            await _presupuestoCoordinator.RefrescarTodoAsync();
+            _view.MostrarTab(0);
+            _view.MostrarInfo(result.Message, "Éxito");
+        }
+
+        public void CancelarEdicion()
+        {
+            _view.LimpiarEditor();
+            _view.MostrarTab(0);
+        }
+
+        public async Task EliminarClienteAsync()
+        {
+            if (_view.EdicionClienteId <= 0) return;
+
+            var r1 = _view.Confirmar(
+                "¿Está absolutamente seguro de que desea eliminar a este cliente?\n\nAl hacerlo se desactivarán todos sus presupuestos y pagos.",
+                "Confirmar Eliminación (Paso 1 de 2)", true);
+            if (!r1) return;
+
+            var r2 = _view.Confirmar(
+                "Esta acción desactivará permanentemente al cliente de las pantallas.\n¿Desea continuar?",
+                "CONFIRMACIÓN FINAL (Paso 2 de 2)", true);
+            if (!r2) return;
+
+            var res = await _clienteController.EliminarClienteCascadaAsync(_view.EdicionClienteId);
+            if (res != null && res.Success)
+            {
+                _view.LimpiarEditor();
+                await _presupuestoCoordinator.RefrescarTodoAsync();
+                _view.MostrarTab(0);
+                _view.MostrarInfo(res.Message, "Eliminado");
+            }
+            else
+            {
+                _view.MostrarError($"Error al eliminar cliente: {res?.Message}", "Error");
+            }
+        }
+
+        public async Task RegistrarPagoAsync()
+        {
+            if (_view.EdicionPresupuestoId <= 0) return;
+
+            var dto = new CreatePagoDto
+            {
+                IdPresupuesto = _view.EdicionPresupuestoId,
+                MontoPagado = _view.EdicionMontoPago,
+                FechaPago = DateTime.Now
+            };
+
+            var res = await _pagoController.RegistrarPagoAsync(dto);
+            if (res == null || !res.Success)
+            {
+                string mensaje = (res != null && res.Errors.Count > 0)
+                    ? string.Join("\n• ", res.Errors.Prepend(res.Message))
+                    : (res?.Message ?? "Error al registrar el pago.");
+                _view.MostrarAdvertencia(mensaje, "Validación / Error");
+                return;
+            }
+
+            _view.LimpiarMontoPago();
+            await _presupuestoCoordinator.RefrescarTodoAsync();
+            await CargarPresupuestoAsync(_view.EdicionPresupuestoId);
+            _view.MostrarInfo(res.Message, "Éxito");
+        }
+
+        public async Task AgregarAnotacionAsync()
+        {
+            if (_view.EdicionClienteId <= 0) return;
+
+            var dto = new CreateAnotacionDto
+            {
+                IdCliente = _view.EdicionClienteId,
+                Texto = _view.EdicionNuevaAnotacion,
+                FechaRegistro = DateTime.Now
+            };
+
+            var res = await _anotacionController.AgregarAnotacionAsync(dto);
+            if (res == null || !res.Success)
+            {
+                string mensaje = (res != null && res.Errors.Count > 0)
+                    ? string.Join("\n• ", res.Errors.Prepend(res.Message))
+                    : (res?.Message ?? "Error al agregar anotación.");
+                _view.MostrarAdvertencia(mensaje, "Validación / Error");
+                return;
+            }
+
+            await RecargarAnotacionesAsync();
+            _view.MostrarInfo(res.Message, "Éxito");
+        }
+
+        public async Task ExportarPdfAsync()
+        {
+            if (_view.EdicionPresupuestoId <= 0 || _view.EdicionClienteId <= 0)
+            {
+                _view.MostrarAdvertencia("Por favor, seleccione un presupuesto activo para exportar.", "Advertencia");
+                return;
+            }
+
+            try
+            {
+                var cliRes = await _clienteController.GetByIdAsync(_view.EdicionClienteId);
+                if (cliRes == null || !cliRes.Success || cliRes.Data == null)
+                {
+                    _view.MostrarError("No se encontró el cliente asociado al presupuesto.", "Error");
+                    return;
+                }
+
+                var input = _view.LeerDatosPdf();
+                input.NombreCliente = cliRes.Data.Nombre;
+                input.ContactoCliente = cliRes.Data.Contacto;
+
+                if (string.IsNullOrEmpty(input.Descripcion))
+                {
+                    _view.MostrarAdvertencia("Por favor, complete la descripción del trabajo antes de exportar.", "Validación");
+                    return;
+                }
+                if (input.MontoTotal <= 0)
+                {
+                    _view.MostrarAdvertencia("El monto total del presupuesto debe ser mayor a 0.", "Validación");
+                    return;
+                }
+
+                string? path = _view.MostrarSaveFileDialog($"Presupuesto_{input.NombreCliente.Replace(" ", "_")}.pdf");
+                if (string.IsNullOrEmpty(path)) return;
+
+                PresupuestoPdfGenerator.GenerarPdf(
+                    path, input.NombreCliente, input.ContactoCliente, input.Tratamiento,
+                    input.Doctor, input.Estado, input.ValidezDias, input.Descripcion,
+                    input.MontoTotal, input.Cuotas);
+
+                _view.AbrirArchivo(path);
+            }
+            catch (Exception ex)
+            {
+                _view.MostrarError($"Error al exportar el presupuesto a PDF: {ex.Message}", "Error de Exportación");
+            }
+        }
+    }
+}

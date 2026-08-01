@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using FluentValidation;
+using BudgetManager.Controllers.Interfaces;
 using BudgetManager.Exceptions;
 using BudgetManager.Models.DTOs;
 using BudgetManager.Services.Interfaces;
 
 namespace BudgetManager.Controllers
 {
-    public class ClienteController
+    public class ClienteController : IClienteController
     {
         private readonly IClienteService _clienteService;
         private readonly IValidator<CreateClienteDto> _createClienteValidator;
