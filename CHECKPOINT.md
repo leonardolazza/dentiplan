@@ -1,7 +1,7 @@
 # CHECKPOINT — Gestor de Presupuestos
 
 > **Para retomar:** decile a Hermes **"leelo"** y este archivo lo pone al día.
-> Última actualización: 2026-08-01 · commit `aa00f9e` (post-UiHelpers, sin commitear)
+> Última actualización: 2026-08-01 · commit `abcf65c` (post-RepositoryBase)
 
 ---
 
@@ -48,8 +48,8 @@ git log --oneline
   b90b54c  Estado inicial: gestor de presupuestos odontologicos (WPF/.NET 9)
 
 dotnet build  → Compilación correcta, 0 errores
-dotnet test   → Superado: 41, Total: 41 (26 originales + 15 de UiHelpers)
-git status    → sucio: cambios de UiHelpers sin commitear (ver sección 5.1)
+dotnet test   → Superado: 44, Total: 44 (26 del checkpoint original + 15 de UiHelpers + 3 de RepositoryBase)
+git status    → sucio: solo cambios del CHECKPOINT.md pendientes de commit
 ```
 
 Único warning: `WindowsFontResolver.cs(85,20): CS8603` — **preexistente**, no lo introduje yo.
@@ -113,7 +113,7 @@ Del análisis del grafo, en orden de retorno:
 | # | Acción | Esfuerzo | Impacto |
 |---|---|---|---|
 | 1 | `UiHelpers` estático — **HECHO (parcial)** ver nota | 1 h | 🟢 solo 2 de 5 eran realmente puras |
-| 2 | `RepositoryBase<T>` | 3 h | 🟠 −60 % código repos |
+| 2 | `RepositoryBase<T>` — **HECHO** ver nota | 3 h | 🟠 −569/+183 LOC en repos (boilerplate centralizado) |
 | 3 | Partir `PresupuestoService` (god object, 10 de 19 métodos) | 1 día | 🟠 testeabilidad |
 | 4 | Migraciones EF + `appsettings.json` | 2 h | 🟡 antes de producción |
 | 5 | MVVM por pestaña | 3-4 días | 🟡 el refactor grande |
@@ -136,7 +136,22 @@ Las **2 realmente puras** se extrajeron a `BudgetManager/Helpers/UiHelpers.cs` (
 **No se ganaron las −150 líneas prometidas**: las 3 impuras quedaron en `MainWindow` porque moverlas empeoraría el código. Ganancia real: ~40 líneas movidas + tests.
 Tests nuevos: `BudgetManager.Tests/UiHelpersTests.cs` (15 casos, `Xunit.StaFact` para los que tocan objetos WPF; `EsEntradaDecimalValida` no necesita STA). `Xunit.StaFact` 1.1.11 agregado al csproj de tests.
 
-**2. `RepositoryBase<T>`** — CRUD duplicado: `InsertAsync` ×5, `SoftDeleteByClienteIdAsync` ×4, `GetByIdAsync` ×3, `GetAllActiveAsync` ×3, `SoftDeleteAsync` ×3, `GetPagedAsync` ×2.
+**2. `RepositoryBase<T>` — HECHO (2026-08-01, sesión "procede")**
+`BudgetManager/Repositories/Implementations/RepositoryBase.cs` centraliza el patrón
+`try/catch(RepositoryException)/finally(DisposeAsync)` y el `isLocal = context == null`.
+Los 5 repos (`Cliente`, `Presupuesto`, `Pago`, `Anotacion`, `Cuota`) heredan y delegan
+`GetById`/`GetAll`/`GetPaged`/`Insert`/`SoftDelete`/`SoftDeleteWhere` al base.
+- **Se conservan TODAS las firmas de interfaz** (incluido `context = null`) → cero cambios en Services/Controllers.
+- Métodos específicos (`UpdateAsync` con mapeo de campos, `GetDetalles*`, `GetTotalPagado*`,
+  `SoftDeleteByClienteId` con join a Presupuestos) quedan en la clase concreta vía `ExecuteAsync`.
+- **Reducción real: +183 / −569 LOC** (569 líneas de boilerplate eliminadas). El checkpoint
+  prometía −60%; el real es menor porque el boilerplate por método es corto y hay lógica
+  específica no generalizable sin sobre-ingeniería. ~15 % neto del directorio de repos, no 60 %.
+- Tests: `BudgetManager.Tests/RepositoryBaseIntegrationTests.cs` (3 casos, SQLite in-memory).
+  Un caso falló al escribirlo porque `context=null` apunta a **SQL Server Express real** (no SQLite):
+  comportamiento de producción correcto, no bug del refactor. Confirmado que el contexto
+  compartido NO se disposea prematuramente (clave para el UnitOfWork del punto 3 del análisis).
+- Build: 0 errores. Tests: 44/44 (41 previos + 3 nuevos). App levantada y responde.
 
 **3. `PresupuestoService`** (319 LOC) mezcla tres responsabilidades → `PresupuestoService` (comandos) + `PresupuestoQueryService` (lecturas) + `CalculadoraSaldos` (la tercera queda testeable sin BD).
 
