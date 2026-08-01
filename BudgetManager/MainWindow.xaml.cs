@@ -139,6 +139,12 @@ namespace BudgetManager
         private async void BtnEditAgregarAnotacion_Click(object sender, RoutedEventArgs e) => await _editorCoordinator.AgregarAnotacionAsync();
         private async void BtnExportarPdf_Click(object sender, RoutedEventArgs e) => await _editorCoordinator.ExportarPdfAsync();
 
+        private void BtnEditarAranceles_Click(object sender, RoutedEventArgs e)
+        {
+            var editor = new EditorArancelesWindow { Owner = this };
+            editor.ShowDialog();
+        }
+
         private void DecimalTextBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
             => UiHelpers.HandleDecimalPreviewTextInput(sender, e);
 
@@ -266,7 +272,7 @@ namespace BudgetManager
             bool vacioOCero = string.IsNullOrEmpty(actual) ||
                 (decimal.TryParse(actual.Replace(",", "."), System.Globalization.NumberStyles.Any, inv, out decimal m) && m == 0m);
             if (vacioOCero)
-                campoMonto.Text = tratamiento.Arancel.ToString("0.##", inv);
+                campoMonto.Text = tratamiento.ArancelVigente.ToString("0.##", inv);
         }
 
         public void MostrarLogo()

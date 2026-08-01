@@ -83,6 +83,9 @@ secrets.json
 .env.*
 DatabaseConfig.Local.cs
 
+## Precios de aranceles editados (runtime, generado por la app)
+aranceles.json
+
 ## Base de datos local
 *.mdf
 *.ldf

@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 
 namespace BudgetManager.Models.Catalogos
 {
@@ -22,6 +24,13 @@ namespace BudgetManager.Models.Catalogos
         /// <summary>Arancel formateado en pesos argentinos.</summary>
         public string ArancelFormateado =>
             Arancel.ToString("C0", CultureInfo.GetCultureInfo("es-AR"));
+
+        /// <summary>
+        /// Precio efectivo: el override editado si existe, sino el arancel base del nomenclador.
+        /// Permite editar precios sin tocar el record inmutable.
+        /// </summary>
+        public decimal ArancelVigente =>
+            CatalogoTratamientos.Overrides.TryGetValue(Codigo, out var precio) ? precio : Arancel;
 
         public override string ToString() => TextoBusqueda;
     }
@@ -265,6 +274,58 @@ namespace BudgetManager.Models.Catalogos
                     sb.Append(c);
 
             return sb.ToString().Normalize(NormalizationForm.FormC);
+        }
+
+        // ===== Edición de precios (persistidos en aranceles.json) =====
+        // El nomenclador base es inmutable (record). Los precios editados viven en este
+        // diccionario de overrides codigo -> precio, y se materializan vía ArancelVigente.
+
+        /// <summary>
+        /// Precios editados por el usuario: codigo de prestación -> monto. Vacío = todos usan
+        /// el arancel base del nomenclador. Se carga desde aranceles.json al arrancar.
+        /// </summary>
+        public static Dictionary<string, decimal> Overrides { get; } = new();
+
+        /// <summary>Ruta por defecto del archivo de overrides (junto al ejecutable).</summary>
+        public static string RutaOverrides =>
+            Path.Combine(AppContext.BaseDirectory, "aranceles.json");
+
+        /// <summary>
+        /// Carga los overrides desde aranceles.json. Si el archivo no existe o falla el parseo,
+        /// se deja Overrides vacío (todos usan el arancel base). No lanza excepciones.
+        /// </summary>
+        public static void CargarOverrides(string? ruta = null)
+        {
+            Overrides.Clear();
+            var path = ruta ?? RutaOverrides;
+            try
+            {
+                if (!File.Exists(path)) return;
+
+                var json = File.ReadAllText(path);
+                var leido = JsonSerializer.Deserialize<Dictionary<string, decimal>>(json);
+                if (leido == null) return;
+
+                foreach (var kv in leido)
+                    if (!string.IsNullOrWhiteSpace(kv.Key))
+                        Overrides[kv.Key.Trim()] = kv.Value;
+            }
+            catch
+            {
+                // Cualquier falla -> usar base (Overrides ya está vacío).
+            }
+        }
+
+        /// <summary>
+        /// Persiste los overrides actuales en aranceles.json. Si no hay ninguno editado,
+        /// escribe un objeto vacío (para que la próxima carga sea determinista).
+        /// </summary>
+        public static void GuardarOverrides(string? ruta = null)
+        {
+            var path = ruta ?? RutaOverrides;
+            var json = JsonSerializer.Serialize(Overrides,
+                new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(path, json);
         }
     }
 }

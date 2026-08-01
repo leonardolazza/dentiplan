@@ -1,6 +1,7 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using BudgetManager.GlobalExceptionHandler;
+using BudgetManager.Models.Catalogos;
 using BudgetManager.Models.Data;
 using BudgetManager.Models.DTOs;
 using BudgetManager.Models.Validators;
@@ -29,6 +30,9 @@ static class Program
         // Registrar el resolvedor de fuentes para PdfSharp 6 en Windows
         PdfSharp.Fonts.GlobalFontSettings.FontResolver = new WindowsFontResolver();
         
+        // Cargar precios de aranceles editados (aranceles.json) antes de armar la UI,
+        // para que el autocompletado y la sugerencia de monto usen los precios vigentes.
+        CatalogoTratamientos.CargarOverrides();
         // Inicializar Entity Framework Core (aplica migraciones pendientes)
         try
         {
