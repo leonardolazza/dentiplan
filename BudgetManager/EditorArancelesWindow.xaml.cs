@@ -27,7 +27,21 @@ namespace BudgetManager
         public EditorArancelesWindow()
         {
             InitializeComponent();
+            Buscador.TratamientoElegido += (_, t) =>
+            {
+                if (t != null) IrAFila(t.Codigo);
+            };
             CargarFilas();
+        }
+
+        private void IrAFila(string codigo)
+        {
+            var fila = _filas.FirstOrDefault(f => f.Codigo == codigo);
+            if (fila == null) return;
+
+            GridAranceles.SelectedItem = fila;
+            GridAranceles.ScrollIntoView(fila);
+            GridAranceles.Focus();
         }
 
         private void CargarFilas()
