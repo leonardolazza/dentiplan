@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:ctl="clr-namespace:BudgetManager.Controls"
         mc:Ignorable="d"
         Title="Gestor de Presupuestos - Premium Edition" Height="780" Width="1200"
         WindowStartupLocation="CenterScreen"
@@ -313,7 +314,7 @@
                                 <GroupBox Header="2. DATOS DEL PRESUPUESTO">
                                     <StackPanel>
                                         <TextBlock Text="Tratamiento:" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
-                                        <TextBox x:Name="txtPresTratamiento" Margin="0,0,0,8"/>
+                                        <ctl:AutoCompleteTratamientoBox x:Name="txtPresTratamiento" Margin="0,0,0,8"/>
 
                                         <TextBlock Text="Doctor:" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
                                         <TextBox x:Name="txtPresDoctor" Margin="0,0,0,8"/>
@@ -505,7 +506,7 @@
                                 <GroupBox Header="DETALLES DEL PRESUPUESTO">
                                     <StackPanel>
                                         <TextBlock Text="Tratamiento:" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
-                                        <TextBox x:Name="txtEditTratamiento" Margin="0,0,0,8"/>
+                                        <ctl:AutoCompleteTratamientoBox x:Name="txtEditTratamiento" Margin="0,0,0,8"/>
 
                                         <TextBlock Text="Doctor:" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
                                         <TextBox x:Name="txtEditDoctor" Margin="0,0,0,8"/>

@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Win32;
 using BudgetManager.Controllers;
+using BudgetManager.Models.Catalogos;
 using BudgetManager.Models.DTOs;
 
 namespace BudgetManager
@@ -55,8 +56,37 @@ namespace BudgetManager
         {
             CargarMeses();
             InicializarFechasPlanPagos();
+            ConectarAutocompletadoTratamientos();
             await RefrescarTodo();
             CargarLogotipo();
+        }
+
+        /// <summary>
+        /// Al elegir una prestación del nomenclador, sugiere su arancel como monto
+        /// si el campo está vacío o en cero (nunca pisa un monto ya cargado a mano).
+        /// </summary>
+        private void ConectarAutocompletadoTratamientos()
+        {
+            if (txtPresTratamiento != null)
+                txtPresTratamiento.TratamientoElegido += (_, t) => SugerirMonto(txtPresMonto, t);
+
+            if (txtEditTratamiento != null)
+                txtEditTratamiento.TratamientoElegido += (_, t) => SugerirMonto(txtEditMonto, t);
+        }
+
+        private static void SugerirMonto(TextBox? campoMonto, Tratamiento tratamiento)
+        {
+            if (campoMonto == null) return;
+
+            string actual = campoMonto.Text?.Trim() ?? string.Empty;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+
+            bool vacioOCero = string.IsNullOrEmpty(actual) ||
+                (decimal.TryParse(actual.Replace(",", "."),
+                                  System.Globalization.NumberStyles.Any, inv, out decimal m) && m == 0m);
+
+            if (vacioOCero)
+                campoMonto.Text = tratamiento.Arancel.ToString("0.##", inv);
         }
 
         private void InicializarFechasPlanPagos()
