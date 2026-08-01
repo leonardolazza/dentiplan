@@ -1,13 +1,13 @@
 # CHECKPOINT — Gestor de Presupuestos
 
 > **Para retomar:** decile a Hermes **"leelo"** y este archivo lo pone al día.
-> Última actualización: 2026-08-01 · commit `36bf4af` (post-migraciones) — #5 MVVM planificado, falta ejecutar
+> Última actualización: 2026-08-01 · commit `88f36d7` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
 
 ---
 
 ## 0. Lo primero que tenés que saber (pitfalls)
 
-Estas tres cosas ya me hicieron perder tiempo. No las repitas:
+Estas cosas ya me hicieron perder tiempo. No las repitas:
 
 | Situación | Qué hacer |
 |---|---|
@@ -35,22 +35,38 @@ C:\Users\Leo\Desktop\gestor de presupuestos\
 **Arquitectura:** `MainWindow` → `Controllers` → `Services` → `Repositories` → `BudgetDbContext`
 Con `IUnitOfWork` / `UnitOfWorkFactory` para transacciones compartidas.
 
-**Datos en la BD** (2026-08-01, cambian con el uso): 7 clientes · 7 presupuestos · 32 cuotas · 6 pagos · 5 anotaciones
+<!-- AUTO:cuentas:start -->
+**Datos en la BD** (verificado con sqlcmd): clientes 10 · presupuestos 11 · cuotas 32 · pagos 6 · anotaciones 5
+<!-- AUTO:cuentas:end -->
 
 ---
 
 ## 2. Estado actual — todo verde
 
+<!-- AUTO:estado:start -->
 ```
 git log --oneline
-  cef2f37  feat: autocompletado predictivo de tratamientos desde el nomenclador
-  0b36b04  test: cobertura de atomicidad transaccional del UnitOfWork
-  b90b54c  Estado inicial: gestor de presupuestos odontologicos (WPF/.NET 9)
+  88f36d7 docs: plan del refactor MVVM (fase #5) en checkpoint
+  36bf4af docs: checkpoint actualizado tras migraciones EF (fase #4)
+  f8cf30d test: guardas de migraciones y DatabaseConfig
+  b02f98c refactor: migraciones EF + appsettings.json (fase #4)
+  470b623 docs: checkpoint actualizado tras reparto de PresupuestoService
+  9aa2203 test: cobertura del reparto de PresupuestoService
+  c1cde70 refactor: partir PresupuestoService en comandos + PresupuestoQueryService + CalculadoraSaldos
+  cc59aa6 docs: checkpoint actualizado tras RepositoryBase
+  abcf65c test: integracion de RepositoryBase contra SQLite in-memory
+  883f678 refactor: RepositoryBase<T> centraliza ciclo de vida del DbContext y manejo de errores
+  2d2e514 docs: checkpoint actualizado tras extraccion parcial de UiHelpers
+  b68df60 refactor: extraer utilidades puras de UI a Helpers/UiHelpers
+  aa00f9e docs: checkpoint para retomar el trabajo en otra sesion
+  cef2f37 feat: autocompletado predictivo de tratamientos desde el nomenclador
+  0b36b04 test: cobertura de atomicidad transaccional del UnitOfWork
+  b90b54c Estado inicial: gestor de presupuestos odontologicos (WPF/.NET 9)
 
-dotnet build  → Compilación correcta, 0 errores
-dotnet test   → Superado: 58, Total: 58 (26 original + 15 UiHelpers + 3 RepositoryBase + 11 PresupuestoService + 3 migraciones)
-git status    → sucio: solo cambios del CHECKPOINT.md pendientes de commit
+Superado: 58, Total: 58
+git status    -> limpio (salvo este CHECKPOINT.md, pendiente de commit)
 ```
+<!-- AUTO:estado:end -->
 
 Único warning: `WindowsFontResolver.cs(85,20): CS8603` — **preexistente**, no lo introduje yo.
 
@@ -218,7 +234,7 @@ devuelven `Result<T>` (`Success`, `Data`, `Message`, `Errors`). Agrupación natu
 
 **Estrategia recomendada (NO big-bang, por fases con verificación real):**
 - Paso A (bajo riesgo, alto valor): extraer la lógica de orquestación a **clases de coordinación**
-  por dominio (`PresupuestosCoordinator`, `EditorCoordinator`) que reciben los Controllers y operan
+  por dominio (`PresupuestoCoordinator`, `EditorCoordinator`) que reciben los Controllers y operan
   sobre la ventana vía una interfaz mínima (`IEditorView`/`IPresupuestosView`). Baja MainWindow de
   ~999 a ~200 LOC sin tocar el `.xaml`. Testeable con mocks de Controllers + stub de la vista.
 - Paso B (medio riesgo): introducir `CommunityToolkit.Mvvm` (NO está en el csproj hoy; requiere
@@ -258,6 +274,9 @@ sqlcmd -S '.\SQLEXPRESS' -E -C -d BudgetManagerDb -Q "SELECT COUNT(*) FROM Clien
 export OLLAMA_MODEL=qwen2.5:7b
 C:/tools/graphify-venv/Scripts/python.exe -m graphify extract . --code-only --backend ollama
 C:/tools/graphify-venv/Scripts/python.exe -m graphify cluster-only . --backend ollama
+
+# refrescar este checkpoint con datos reales (build+test+BD)
+python "C:/Users/Leo/AppData/Local/hermes/scripts/checkpoint_refresh.py"
 ```
 
 ---
@@ -269,3 +288,17 @@ C:/tools/graphify-venv/Scripts/python.exe -m graphify cluster-only . --backend o
 - Pide "evalúalo" y espera **autocrítica honesta** con nota realista — señalar código muerto y afirmaciones no demostradas, no un resumen triunfalista.
 - Valora la verificación real: compilar, correr tests, validar tests por mutación antes de declarar éxito.
 - Local-first, privacidad, y ahorrar tokens (consultar el grafo en vez de releer archivos).
+
+---
+
+## 8. Protocolo de reanudación (límite de contexto)
+
+Cuando una sesión se acerque al límite de contexto, Hermes:
+
+1. Ejecuta `checkpoint_refresh.py` (build + test + sqlcmd) y reescribe este archivo con datos reales y frescos.
+2. Deja una línea al final: `> 🔁 Manos entregadas: <qué faltó / próximo paso concreto>`.
+3. Pide abrir **sesión nueva** y decir **"leelo"** para retomar sin releer todo el proyecto.
+
+La automatización **`checkpoint_refresh`** (cron diario, `no_agent`, silencioso si no cambia) mantiene este archivo actualizado **entre sesiones**, así cualquier nueva sesión arranca con el estado real y no con un snapshot viejo (como el bug de §2 que decía "sucio" y listaba solo 3 commits).
+
+**Nota honesta:** Hermes no puede abrir una ventana de chat nueva por sí mismo; el "nuevo contexto" se logra abriendo una sesión y diciendo "leelo". El cron solo garantiza que el checkpoint esté fresco al retomar. Si se quisiera continuación *sin* que estés presente, eso sería un cron en modo AGENTE (no lo active por defecto: edita tu WPF sin supervisión).
