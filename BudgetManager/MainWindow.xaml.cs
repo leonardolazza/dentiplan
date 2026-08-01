@@ -275,40 +275,10 @@ namespace BudgetManager
                 campoMonto.Text = tratamiento.ArancelVigente.ToString("0.##", inv);
         }
 
+        // El encabezado ya no muestra logotipo (solo título + autor); se deja como no-op
+        // por si algún caller lo invoca, para no romper la firma pública.
         public void MostrarLogo()
         {
-            if (imgLogo == null || txtLogoFallback == null) return;
-            try
-            {
-                string logoPath = BuscarLogoPath();
-                if (System.IO.File.Exists(logoPath))
-                {
-                    imgLogo.Source = new System.Windows.Media.Imaging.BitmapImage(new Uri(logoPath));
-                    txtLogoFallback.Visibility = Visibility.Collapsed;
-                }
-                else
-                {
-                    txtLogoFallback.Visibility = Visibility.Visible;
-                }
-            }
-            catch
-            {
-                txtLogoFallback.Visibility = Visibility.Visible;
-            }
-        }
-
-        private string BuscarLogoPath()
-        {
-            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            while (!string.IsNullOrEmpty(baseDir))
-            {
-                string path = System.IO.Path.Combine(baseDir, "imagenes", "logo_nuevo_sin_fondo.png");
-                if (System.IO.File.Exists(path)) return path;
-                string? parentDir = System.IO.Directory.GetParent(baseDir)?.FullName;
-                if (parentDir == baseDir) break;
-                baseDir = parentDir ?? string.Empty;
-            }
-            return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "imagenes", "logo_nuevo_sin_fondo.png");
         }
 
         public CreatePresupuestoUnificadoDto LeerDatosAlta()
