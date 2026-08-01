@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Win32;
 using BudgetManager.Controllers;
+using BudgetManager.Helpers;
 using BudgetManager.Models.Catalogos;
 using BudgetManager.Models.DTOs;
 
@@ -360,8 +361,7 @@ namespace BudgetManager
         /// </summary>
         private void DecimalTextBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
         {
-            var regex = new System.Text.RegularExpressions.Regex("^[0-9.,]+$");
-            e.Handled = !regex.IsMatch(e.Text);
+            UiHelpers.HandleDecimalPreviewTextInput(sender, e);
         }
 
         private void TxtPagoBuscar_TextChanged(object sender, TextChangedEventArgs e)
@@ -585,28 +585,28 @@ namespace BudgetManager
                             if (txtEditPagoSenaConcepto != null) txtEditPagoSenaConcepto.Text = cuota.Concepto ?? "";
                             if (dpEditPagoSenaFecha != null) dpEditPagoSenaFecha.SelectedDate = cuota.FechaLimite;
                             if (txtEditPagoSenaMonto != null) txtEditPagoSenaMonto.Text = cuota.Monto.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
-                            SetComboBoxSelectedText(cmbEditPagoSenaModalidad, cuota.Modalidad);
+                            UiHelpers.SetComboBoxSelectedText(cmbEditPagoSenaModalidad, cuota.Modalidad);
                         }
                         else if (idx == 1)
                         {
                             if (txtEditPagoC1Concepto != null) txtEditPagoC1Concepto.Text = cuota.Concepto ?? "";
                             if (dpEditPagoC1Fecha != null) dpEditPagoC1Fecha.SelectedDate = cuota.FechaLimite;
                             if (txtEditPagoC1Monto != null) txtEditPagoC1Monto.Text = cuota.Monto.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
-                            SetComboBoxSelectedText(cmbEditPagoC1Modalidad, cuota.Modalidad);
+                            UiHelpers.SetComboBoxSelectedText(cmbEditPagoC1Modalidad, cuota.Modalidad);
                         }
                         else if (idx == 2)
                         {
                             if (txtEditPagoC2Concepto != null) txtEditPagoC2Concepto.Text = cuota.Concepto ?? "";
                             if (dpEditPagoC2Fecha != null) dpEditPagoC2Fecha.SelectedDate = cuota.FechaLimite;
                             if (txtEditPagoC2Monto != null) txtEditPagoC2Monto.Text = cuota.Monto.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
-                            SetComboBoxSelectedText(cmbEditPagoC2Modalidad, cuota.Modalidad);
+                            UiHelpers.SetComboBoxSelectedText(cmbEditPagoC2Modalidad, cuota.Modalidad);
                         }
                         else if (idx == 3)
                         {
                             if (txtEditPagoC3Concepto != null) txtEditPagoC3Concepto.Text = cuota.Concepto ?? "";
                             if (dpEditPagoC3Fecha != null) dpEditPagoC3Fecha.SelectedDate = cuota.FechaLimite;
                             if (txtEditPagoC3Monto != null) txtEditPagoC3Monto.Text = cuota.Monto.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
-                            SetComboBoxSelectedText(cmbEditPagoC3Modalidad, cuota.Modalidad);
+                            UiHelpers.SetComboBoxSelectedText(cmbEditPagoC3Modalidad, cuota.Modalidad);
                         }
                         idx++;
                     }
@@ -650,21 +650,6 @@ namespace BudgetManager
             if (dpEditPagoC3Fecha != null) dpEditPagoC3Fecha.SelectedDate = null;
             if (txtEditPagoC3Monto != null) txtEditPagoC3Monto.Text = "0.00";
             if (cmbEditPagoC3Modalidad != null && cmbEditPagoC3Modalidad.Items.Count > 0) cmbEditPagoC3Modalidad.SelectedIndex = 0;
-        }
-
-        private void SetComboBoxSelectedText(ComboBox? cmb, string? text)
-        {
-            if (cmb == null || cmb.Items == null) return;
-            cmb.SelectedIndex = -1;
-            for (int i = 0; i < cmb.Items.Count; i++)
-            {
-                if (cmb.Items[i] is ComboBoxItem item && item.Content != null && item.Content.ToString() == text)
-                {
-                    cmb.SelectedIndex = i;
-                    break;
-                }
-            }
-            if (cmb.SelectedIndex == -1 && cmb.Items.Count > 0) cmb.SelectedIndex = 0;
         }
 
         private async Task RecargarAnotaciones()
