@@ -1,0 +1,170 @@
+# CHECKPOINT — Gestor de Presupuestos
+
+> **Para retomar:** decile a Hermes **"leelo"** y este archivo lo pone al día.
+> Última actualización: 2026-08-01 · commit `cef2f37`
+
+---
+
+## 0. Lo primero que tenés que saber (pitfalls)
+
+Estas tres cosas ya me hicieron perder tiempo. No las repitas:
+
+| Situación | Qué hacer |
+|---|---|
+| **Levantar la app** | Usar `BudgetManager\bin\Debug\net9.0-windows\BudgetManager.exe`. **NO** `dotnet run`: deja un proceso intermedio que al matarlo reporta un `exit 127` falso y dispara alertas. |
+| **Compilar** | Cerrar la app primero (`Stop-Process`), o el build falla con `MSB3027` porque el `.exe` está bloqueado. |
+| **Llegar a la pestaña "Editar"** | Las pestañas del `TabControl` están ocultas a propósito (`Visibility=Collapsed`, `MainWindow.xaml:280-285`). Se llega **seleccionando una fila del DataGrid** (`SelectionChanged` → `CargarPresupuestoEnEditor`). No hay tab clickeable. |
+| **sqlcmd** | Necesita el flag `-C` (certificado autofirmado de SQL Express). |
+
+---
+
+## 1. El proyecto
+
+**Gestor de presupuestos odontológicos** — C#/WPF, `net9.0-windows`.
+
+```
+C:\Users\Leo\Desktop\gestor de presupuestos\
+├── BudgetManager\          # app WPF
+├── BudgetManager.Tests\    # xUnit + SQLite in-memory
+├── graphify-out\           # grafo de código (gitignored)
+└── glosario_tratamientos.pdf
+```
+
+**Stack:** EF Core 9.0.2 · SQL Server Express (`.\SQLEXPRESS`, base `BudgetManagerDb`) · FluentValidation 11.9.2 · PdfSharp
+
+**Arquitectura:** `MainWindow` → `Controllers` → `Services` → `Repositories` → `BudgetDbContext`
+Con `IUnitOfWork` / `UnitOfWorkFactory` para transacciones compartidas.
+
+**Datos en la BD** (2026-08-01, cambian con el uso): 7 clientes · 7 presupuestos · 32 cuotas · 6 pagos · 5 anotaciones
+
+---
+
+## 2. Estado actual — todo verde
+
+```
+git log --oneline
+  cef2f37  feat: autocompletado predictivo de tratamientos desde el nomenclador
+  0b36b04  test: cobertura de atomicidad transaccional del UnitOfWork
+  b90b54c  Estado inicial: gestor de presupuestos odontologicos (WPF/.NET 9)
+
+dotnet build  → Compilación correcta, 0 errores
+dotnet test   → Superado: 26, Total: 26
+git status    → limpio
+```
+
+Único warning: `WindowsFontResolver.cs(85,20): CS8603` — **preexistente**, no lo introduje yo.
+
+---
+
+## 3. Trabajo hecho en la sesión anterior
+
+### a) Grafo de código con graphify (coste $0)
+
+Local con Ollama `qwen2.5:7b`. 529 nodos · 1211 aristas · 30 comunidades.
+
+- Nota en Obsidian: `D:\bib.alejandria\Proyectos\Gestor de Presupuestos - Grafo.md`
+- Grafo interactivo: `D:\bib.alejandria\Proyectos\attachments\gestor-presupuestos-grafo.html`
+- **Cron watchdog** `b2ecac6ecca4`, diario 20:00, `no_agent`, silencioso si no cambia la topología
+- Script: `C:\Users\Leo\AppData\Local\hermes\scripts\grafo_presupuestos_watchdog.py`
+
+### b) UnitOfWork (punto 3 del análisis)
+
+**Problema que resolvía:** 4 sitios donde un Service hacía `new BudgetDbContext()` para poder abrir una transacción, rompiendo la capa. Pasaba porque cada repo creaba su propio contexto y no había forma de compartir una transacción.
+
+**Violaciones `Service → DbContext`: 2 → 0.**
+
+Decisión de diseño: **factory**, no UoW inyectado. En WPF los servicios viven lo que dura la app, así que un UoW singleton mantendría un DbContext vivo durante horas acumulando entidades trackeadas. Con la factory, cada operación crea su unidad de vida corta (`await using`).
+
+Mantuve la firma `context = null` de los repos → **cero cambios en los 31 métodos de repositorio**.
+
+Tras una autocrítica, limpié 5 propiedades muertas de `IUnitOfWork` y los 5 parámetros que la factory solo reenviaba.
+
+### c) Autocompletado de tratamientos
+
+111 prestaciones extraídas de `glosario_tratamientos.pdf` (Aranceles Odontológicos Mínimos, Col. de Odontólogos Prov. Bs. As., vigencia 01/07/2026).
+
+- `Models/Catalogos/CatalogoTratamientos.cs` — catálogo + búsqueda predictiva
+- `Controls/AutoCompleteTratamientoBox.xaml(.cs)` — UserControl con Popup
+
+**Búsqueda:** insensible a mayúsculas y acentos, palabras en cualquier orden.
+Ranking: código (100) > prefijo desc (50) > prefijo palabra (25) > contiene (10) > capítulo (5). Exige que **todas** las palabras coincidan.
+
+Teclado: flechas, Enter, Tab, Escape. Debounce 150 ms. El usuario puede escribir un tratamiento libre — no se fuerza el catálogo.
+Al elegir una prestación se sugiere su arancel como monto, **solo si el campo está vacío o en cero**.
+
+---
+
+## 4. Cómo verifiqué (no me creas, reproducilo)
+
+- **Aranceles**: 7 valores contrastados contra el PDF, incluido `04.03.01` que trae un typo en el original (`973.703.,00`).
+- **Rollback del UoW — validado por mutación**: saboteé el `catch(AppException)` para que confirmara en vez de revertir → el test falló con `found 1` cliente huérfano. Restaurado, vuelve a verde. **No pasa por casualidad.**
+  - Ojo: mi primer intento de sabotaje tocó el `catch(Exception)` genérico y el test siguió pasando — `RepositoryException` hereda de `AppException` y entra por el otro camino.
+- **Autocompletado en pantalla, vía UI Automation**:
+  - Alta: escribir `corona` → 9 sugerencias, primero las que *empiezan* con "Corona"
+  - Edición: escribir `endodoncia` → 8 sugerencias del capítulo ENDODONCIA, **ninguna contiene la palabra** (funciona el fallback por capítulo)
+  - El campo llegó precargado con `'limpieza'` desde la BD → **el control no pisa datos existentes**
+
+---
+
+## 5. Pendiente — plan sugerido
+
+Del análisis del grafo, en orden de retorno:
+
+| # | Acción | Esfuerzo | Impacto |
+|---|---|---|---|
+| 1 | `UiHelpers` estático (5 métodos utilitarios de `MainWindow`) | 1 h | 🟢 quick win, −150 líneas |
+| 2 | `RepositoryBase<T>` | 3 h | 🟠 −60 % código repos |
+| 3 | Partir `PresupuestoService` (god object, 10 de 19 métodos) | 1 día | 🟠 testeabilidad |
+| 4 | Migraciones EF + `appsettings.json` | 2 h | 🟡 antes de producción |
+| 5 | MVVM por pestaña | 3-4 días | 🟡 el refactor grande |
+
+### Detalle de los pendientes
+
+**1. `UiHelpers`** — `LimpiarEditor`, `LimpiarCamposCuotasEdit`, `RefrescarTodo`, `SetComboBoxSelectedText`, `DecimalTextBox_PreviewTextInput` son utilidades puras. Sacarlas no toca arquitectura.
+
+**2. `RepositoryBase<T>`** — CRUD duplicado: `InsertAsync` ×5, `SoftDeleteByClienteIdAsync` ×4, `GetByIdAsync` ×3, `GetAllActiveAsync` ×3, `SoftDeleteAsync` ×3, `GetPagedAsync` ×2.
+
+**3. `PresupuestoService`** (319 LOC) mezcla tres responsabilidades → `PresupuestoService` (comandos) + `PresupuestoQueryService` (lecturas) + `CalculadoraSaldos` (la tercera queda testeable sin BD).
+
+**4.** `Program.cs` usa `EnsureCreated()`, que impide migraciones. `EntityFrameworkCore.Tools` ya está instalado. Connection string hardcodeada en `DatabaseConfig.ConnectionString` (sin password, usa `Trusted_Connection`).
+
+**5. MVVM** — `MainWindow.xaml.cs` tiene 1014 LOC y ~32 handlers; es el god node del grafo (104 aristas). Ya recibe los controllers por constructor, así que media pelea está ganada. Agrupación natural: `ClientesViewModel`, `PresupuestosViewModel`, `PagosViewModel`, `AlertasViewModel`. `CommunityToolkit.Mvvm` encaja bien.
+
+### Deuda menor
+- `Cuota` es la única entidad sin Service ni Controller (`ICuotaRepository` lo usan `PresupuestoService` y `ClienteService` directo). Decidir: ¿agregado hijo del presupuesto, o entidad de primera clase? Ahora está a mitad de camino.
+- 2 archivos `.sql` sin indexar en el grafo (falta `graphifyy[sql]`).
+- La nota de Obsidian puede quedar desfasada tras cambios grandes.
+
+---
+
+## 6. Comandos útiles
+
+```bash
+cd "C:/Users/Leo/Desktop/gestor de presupuestos"
+
+# cerrar app, compilar, testear
+powershell -NoProfile -Command "Get-Process BudgetManager -EA SilentlyContinue | Stop-Process -Force"
+dotnet build BudgetManager/BudgetManager.csproj
+dotnet test  BudgetManager.Tests/BudgetManager.Tests.csproj
+
+# levantar (NO usar dotnet run)
+powershell -NoProfile -Command "Start-Process '.\BudgetManager\bin\Debug\net9.0-windows\BudgetManager.exe'"
+
+# consultar la BD (el -C es obligatorio)
+sqlcmd -S '.\SQLEXPRESS' -E -C -d BudgetManagerDb -Q "SELECT COUNT(*) FROM Clientes;"
+
+# regenerar el grafo
+export OLLAMA_MODEL=qwen2.5:7b
+C:/tools/graphify-venv/Scripts/python.exe -m graphify extract . --code-only --backend ollama
+C:/tools/graphify-venv/Scripts/python.exe -m graphify cluster-only . --backend ollama
+```
+
+---
+
+## 7. Cómo trabaja Leo
+
+- Español siempre.
+- Aprueba refactors por fases; espera que se **compile y verifique**, no que se describa.
+- Pide "evalúalo" y espera **autocrítica honesta** con nota realista — señalar código muerto y afirmaciones no demostradas, no un resumen triunfalista.
+- Valora la verificación real: compilar, correr tests, validar tests por mutación antes de declarar éxito.
+- Local-first, privacidad, y ahorrar tokens (consultar el grafo en vez de releer archivos).
