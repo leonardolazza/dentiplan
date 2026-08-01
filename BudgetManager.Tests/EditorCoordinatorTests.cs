@@ -40,7 +40,7 @@ namespace BudgetManager.Tests
         }
 
         [Fact]
-        public async Task CancelarEdicion_LimpiaEditorYVuelveATab0()
+        public void CancelarEdicion_LimpiaEditorYVuelveATab0()
         {
             var view = new StubEditorView();
             var coord = CrearCoordinator(view: view);
