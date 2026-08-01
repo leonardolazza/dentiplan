@@ -1,7 +1,7 @@
 # CHECKPOINT — Gestor de Presupuestos
 
 > **Para retomar:** decile a Hermes **"leelo"** y este archivo lo pone al día.
-> Última actualización: 2026-08-01 · commit `abcf65c` (post-RepositoryBase)
+> Última actualización: 2026-08-01 · commit `9aa2203` (post-PresupuestoService)
 
 ---
 
@@ -48,7 +48,7 @@ git log --oneline
   b90b54c  Estado inicial: gestor de presupuestos odontologicos (WPF/.NET 9)
 
 dotnet build  → Compilación correcta, 0 errores
-dotnet test   → Superado: 44, Total: 44 (26 del checkpoint original + 15 de UiHelpers + 3 de RepositoryBase)
+dotnet test   → Superado: 55, Total: 55 (26 original + 15 UiHelpers + 3 RepositoryBase + 11 PresupuestoService)
 git status    → sucio: solo cambios del CHECKPOINT.md pendientes de commit
 ```
 
@@ -113,8 +113,8 @@ Del análisis del grafo, en orden de retorno:
 | # | Acción | Esfuerzo | Impacto |
 |---|---|---|---|
 | 1 | `UiHelpers` estático — **HECHO (parcial)** ver nota | 1 h | 🟢 solo 2 de 5 eran realmente puras |
-| 2 | `RepositoryBase<T>` — **HECHO** ver nota | 3 h | 🟠 −569/+183 LOC en repos (boilerplate centralizado) |
-| 3 | Partir `PresupuestoService` (god object, 10 de 19 métodos) | 1 día | 🟠 testeabilidad |
+| 2 | `RepositoryBase<T>` — **HECHO** ver nota | 3 h | 🟠 −569/+183 LOC en repos |
+| 3 | Partir `PresupuestoService` — **HECHO** ver nota | 1 día | 🟠 3 responsabilidades separadas, testeable |
 | 4 | Migraciones EF + `appsettings.json` | 2 h | 🟡 antes de producción |
 | 5 | MVVM por pestaña | 3-4 días | 🟡 el refactor grande |
 
@@ -153,7 +153,25 @@ Los 5 repos (`Cliente`, `Presupuesto`, `Pago`, `Anotacion`, `Cuota`) heredan y d
   compartido NO se disposea prematuramente (clave para el UnitOfWork del punto 3 del análisis).
 - Build: 0 errores. Tests: 44/44 (41 previos + 3 nuevos). App levantada y responde.
 
-**3. `PresupuestoService`** (319 LOC) mezcla tres responsabilidades → `PresupuestoService` (comandos) + `PresupuestoQueryService` (lecturas) + `CalculadoraSaldos` (la tercera queda testeable sin BD).
+**3. `PresupuestoService` — HECHO (2026-08-01, sesión "procede")**
+God object de 309 LOC partido en 3 clases, conservando `IPresupuestoService` y el constructor
+público idéntico (cero cambios en `Controller` ni `Program.cs`):
+- `PresupuestoService` (274 LOC): fachada + **comandos** (Guardar, GuardarUnificado,
+  Actualizar, Eliminar) con transacción vía `IUnitOfWorkFactory`. Crea internamente el
+  `PresupuestoQueryService` y delega las lecturas.
+- `PresupuestoQueryService` (87 LOC): **solo lecturas** (GetById, cuotas, listado, paged, alertas).
+- `CalculadoraSaldos` (20 LOC): **cálculo puro** `CalcularSaldoPendiente(total, pagado)`,
+  testeable sin BD.
+- `ObtenerSaldoRestanteAsync` lee de la BD y delega el cálculo a `CalculadoraSaldos`.
+- Tests: `BudgetManager.Tests/PresupuestoServiceSplitTests.cs` (11 casos). Las lecturas se
+  prueban con **stubs en memoria**, NO SQLite, porque las lecturas del servicio usan
+  `context=null` -> SQL Server Express (igual hallazgo que en RepositoryBase). Los 44 tests
+  previos (incl. `PresupuestoServiceTransaccionTests` contra SQLite) siguen verdes, lo que
+  confirma que el reparto no rompió el flujo transaccional.
+- Build: 0 errores. Tests: 55/55. App levantada y responde.
+- **Nota honesta**: el god object NO se redujo en LOC netas (309 -> 381 sumando las 3 clases);
+  el beneficio es separación de responsabilidades y testeabilidad de `CalculadoraSaldos`, no
+  menos código. `PresupuestoService` en sí bajó de 309 a 274.
 
 **4.** `Program.cs` usa `EnsureCreated()`, que impide migraciones. `EntityFrameworkCore.Tools` ya está instalado. Connection string hardcodeada en `DatabaseConfig.ConnectionString` (sin password, usa `Trusted_Connection`).
 
