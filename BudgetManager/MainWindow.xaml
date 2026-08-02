@@ -151,11 +151,15 @@
             <Setter Property="Padding" Value="12,8"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="UseLayoutRounding" Value="True"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True" UseLayoutRounding="True">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="0,1" SnapsToDevicePixels="True"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -771,7 +775,7 @@
                                                 </StackPanel>
 
                                                 <!-- Acción rápida para ir a cobrar al editor -->
-                                                <Button Grid.Column="3" Content="Cobrar" Style="{StaticResource BtnTeal}" Width="70" Height="26" Click="BtnAlertaCobrar_Click" Tag="{Binding Id}"/>
+                                                <Button Grid.Column="3" Content="Cobrar" Style="{StaticResource BtnTeal}" Width="70" Click="BtnAlertaCobrar_Click" Tag="{Binding Id}"/>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
@@ -780,7 +784,7 @@
                         </ScrollViewer>
 
                         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-                            <Button Content="Entendido / Ocultar" Style="{StaticResource BtnSecondary}" Click="BtnAceptarAlerta_Click" Width="150" Height="28"/>
+                            <Button Content="Entendido / Ocultar" Style="{StaticResource BtnSecondary}" Click="BtnAceptarAlerta_Click" Width="150"/>
                         </StackPanel>
                     </Grid>
                 </GroupBox>
