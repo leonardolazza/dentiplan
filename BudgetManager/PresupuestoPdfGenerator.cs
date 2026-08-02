@@ -136,7 +136,7 @@ namespace BudgetManager
                 double w = _page.Width.Point;
                 _contentWidth = w - 2 * _margin;
                 DrawHeader(w);
-                _contentTop = 96;
+                _contentTop = 100;
                 _y = _contentTop;
                 _pageBottom = _page.Height.Point - 46;
                 _pageNumber++;
@@ -147,18 +147,16 @@ namespace BudgetManager
                 // Banda de marca
                 _gfx.DrawRectangle(_brushTeal, new XRect(0, 0, pageWidth, 78));
 
-                // Marca a la izquierda
-                _gfx.DrawString("GESTOR DE PRESUPUESTOS", FontBrand, XBrushes.White,
-                    new XPoint(_margin, 26));
-                _gfx.DrawString("Presupuesto odontológico", new XFont("Arial", 9, XFontStyleEx.Regular),
-                    XBrushes.White, new XPoint(_margin, 46));
-
-                // Título a la derecha
+                // Título principal del documento
                 _gfx.DrawString("PRESUPUESTO", FontHeaderTitle, XBrushes.White,
-                    new XRect(0, 18, pageWidth - _margin, 40), XStringFormats.TopRight);
+                    new XPoint(_margin, 22));
+                _gfx.DrawString("Presupuesto odontológico", new XFont("Arial", 9, XFontStyleEx.Regular),
+                    XBrushes.White, new XPoint(_margin, 52));
+
+                // Fecha de emisión a la derecha
                 _gfx.DrawString("Emitido: " + DateTime.Now.ToString("dd/MM/yyyy"),
                     new XFont("Arial", 9, XFontStyleEx.Regular), XBrushes.White,
-                    new XRect(0, 56, pageWidth - _margin, 20), XStringFormats.TopRight);
+                    new XRect(0, 30, pageWidth - _margin, 20), XStringFormats.TopRight);
             }
 
             private void FinalizePage()
@@ -182,11 +180,11 @@ namespace BudgetManager
 
             public void DrawSectionTitle(string title)
             {
-                EnsureSpace(34);
+                EnsureSpace(42);
                 _gfx.DrawString(title, FontSection, _brushBlack, new XPoint(_margin, _y));
                 _y += 22;
                 _gfx.DrawLine(_penDark, _margin, _y, _margin + _contentWidth, _y);
-                _y += 12;
+                _y += 16;
             }
 
             public void DrawFieldTable(List<(string label, string value)> fields)
@@ -211,7 +209,7 @@ namespace BudgetManager
 
                     _y += rh;
                 }
-                _y += 8;
+                _y += 16;
             }
 
             public void DrawWrappedText(string text, XFont font)
@@ -224,7 +222,7 @@ namespace BudgetManager
                     _gfx.DrawString(line, font, _brushBlack, new XPoint(_margin, _y));
                     _y += lineHeight;
                 }
-                _y += 6;
+                _y += 14;
             }
 
             private List<string> WrapText(string text, XFont font, double maxWidth)
@@ -299,7 +297,7 @@ namespace BudgetManager
                 _gfx.DrawRectangle(_brushTeal, new XRect(x, _y, totalValW, rowH));
                 _gfx.DrawString(montoTotal.ToString("C2", _culture), FontTotal, XBrushes.White,
                     new XRect(x, _y, totalValW, rowH), XStringFormats.Center);
-                _y += rowH + 10;
+                _y += rowH + 16;
             }
 
             private void DrawTableHeaderRow(string[] headers, double[] colW, double h)
@@ -351,7 +349,7 @@ namespace BudgetManager
                 double lineY = Math.Max(_y + 24, _pageBottom - 50);
                 double colW = 220;
 
-                _gfx.DrawLine(_penDark, _margin, lineY, _margin + colW, lineY);
+                _gfx!.DrawLine(_penDark, _margin, lineY, _margin + colW, lineY);
                 _gfx.DrawString("Firma del Paciente", FontTableBody, _brushBlack, new XPoint(_margin, lineY + 6));
 
                 _gfx.DrawLine(_penDark, _margin + _contentWidth - colW, lineY, _margin + _contentWidth, lineY);
