@@ -919,10 +919,14 @@
                             <!-- Indicador de Página -->
                             <TextBlock Grid.Column="1" x:Name="lblInfoPaginacion" Text="Página 1 de 1 (Total: 0)" Foreground="#94a3b8" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"/>
 
-                            <!-- Botones de Navegación Anterior / Siguiente -->
+                            <!-- Botones de Navegación Anterior / Siguiente (flechas) -->
                             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button x:Name="btnPaginaAnterior" Content="◀ Anterior" Style="{StaticResource BtnSecondary}" Width="90" Height="28" Margin="0,0,6,0" Click="BtnPaginaAnterior_Click"/>
-                                <Button x:Name="btnPaginaSiguiente" Content="Siguiente ▶" Style="{StaticResource BtnSecondary}" Width="90" Height="28" Click="BtnPaginaSiguiente_Click"/>
+                                <Button x:Name="btnPaginaAnterior" Style="{StaticResource BtnSecondary}" Width="46" Margin="0,0,6,0" Click="BtnPaginaAnterior_Click" ToolTip="Anterior">
+                                    <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE76B;" FontSize="18" Margin="0"/>
+                                </Button>
+                                <Button x:Name="btnPaginaSiguiente" Style="{StaticResource BtnSecondary}" Width="46" Click="BtnPaginaSiguiente_Click" ToolTip="Siguiente">
+                                    <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE76C;" FontSize="18" Margin="0"/>
+                                </Button>
                             </StackPanel>
                         </Grid>
                     </Grid>
