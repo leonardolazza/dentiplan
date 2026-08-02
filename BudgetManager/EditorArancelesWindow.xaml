@@ -39,6 +39,13 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="6,4"/>
         </Style>
+        <!-- Glifo de icono vectorial Segoe MDL2 Assets (nítido, no se corta como los emojis) -->
+        <Style x:Key="Mdl2Glyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
     </Window.Resources>
 
     <DockPanel Margin="16">
@@ -51,7 +58,10 @@
         <Border DockPanel.Dock="Top" Background="#1e293b" BorderBrush="#475569" BorderThickness="1"
                 CornerRadius="6" Padding="10,8" Margin="0,0,0,12">
             <StackPanel Orientation="Horizontal">
-                <TextBlock Text="🔎 Buscar prestación:" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold"/>
+                <TextBlock VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold">
+                    <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE721;"/>
+                    <TextBlock Text="Buscar prestación:" VerticalAlignment="Center"/>
+                </TextBlock>
                 <ctl:AutoCompleteTratamientoBox x:Name="Buscador" Width="420" Height="30"/>
             </StackPanel>
         </Border>

@@ -1,7 +1,7 @@
 # CHECKPOINT — Gestor de Presupuestos
 
 > **Para retomar:** decile a Hermes **"leelo"** y este archivo lo pone al día.
-> Última actualización: 2026-08-01 · commit `c4c741f` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
+> Última actualización: 2026-08-01 · commit `e8e1f30` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
 
 ---
 
@@ -46,6 +46,14 @@ Con `IUnitOfWork` / `UnitOfWorkFactory` para transacciones compartidas.
 <!-- AUTO:estado:start -->
 ```
 git log --oneline
+  e8e1f30 test: quita warning CS1998 en test de CancelarEdicion (void, no async)
+  7461116 test: cubre EditorCoordinator (7 metodos + ramas DNI/confirmacion/PDF)
+  2fd608f ui: header sin logo, autor 'creado por leonardo lazzaroni', Editar Aranceles siempre visible
+  e87cd4b feat: buscador con autocompletado predictivo en editor de aranceles
+  f8c3033 feat: editor de precios de aranceles persistido en aranceles.json
+  bbe3801 test: cubre ClienteService/PagoService/AnotacionService con stubs en memoria
+  1a0de38 test: cubre los 10 FluentValidators (reglas de negocio puras, 0% previo)
+  c37f034 refactor: Paso A MVVM - coordinadores de orquestacion y vistas por interfaz
   c4c741f docs: checkpoint corregido con estado real (log 88f36d7, BD 10/11) y protocolo de reanudacion
   88f36d7 docs: plan del refactor MVVM (fase #5) en checkpoint
   36bf4af docs: checkpoint actualizado tras migraciones EF (fase #4)
@@ -64,19 +72,8 @@ git log --oneline
   0b36b04 test: cobertura de atomicidad transaccional del UnitOfWork
   b90b54c Estado inicial: gestor de presupuestos odontologicos (WPF/.NET 9)
 
-Superado: 63, Total: 63
-git status    -> sucio:
-M BudgetManager/Controllers/AnotacionController.cs
- M BudgetManager/Controllers/ClienteController.cs
- M BudgetManager/Controllers/PagoController.cs
- M BudgetManager/Controllers/PresupuestoController.cs
- M BudgetManager/MainWindow.xaml.cs
-?? BudgetManager.Tests/CoordinatorTests.cs
-?? BudgetManager/Controllers/Interfaces/
-?? BudgetManager/Coordinadores/
-?? verify_ui.ps1
-?? verify_ui2.ps1
-?? verify_ui3.ps1
+Superado: 137, Total: 137
+git status    -> limpio (salvo este CHECKPOINT.md, pendiente de commit)
 ```
 <!-- AUTO:estado:end -->
 
