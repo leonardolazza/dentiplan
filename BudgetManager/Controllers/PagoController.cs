@@ -64,5 +64,25 @@ namespace BudgetManager.Controllers
                 return OperationResult<bool>.Fail($"Error al registrar el pago: {ex.Message}");
             }
         }
+
+        public async Task<OperationResult<IEnumerable<ReporteIngresoDto>>> GetReporteIngresosAsync(int mes, int anio)
+        {
+            try
+            {
+                if (mes < 1 || mes > 12 || anio < 1)
+                    return OperationResult<IEnumerable<ReporteIngresoDto>>.Fail("Mes o año fuera de rango.");
+
+                var reporte = await _pagoService.GetReporteIngresosAsync(mes, anio);
+                return OperationResult<IEnumerable<ReporteIngresoDto>>.Ok(reporte);
+            }
+            catch (AppException appEx)
+            {
+                return OperationResult<IEnumerable<ReporteIngresoDto>>.Fail(appEx.Message);
+            }
+            catch (Exception ex)
+            {
+                return OperationResult<IEnumerable<ReporteIngresoDto>>.Fail($"Error al generar el reporte de ingresos: {ex.Message}");
+            }
+        }
     }
 }

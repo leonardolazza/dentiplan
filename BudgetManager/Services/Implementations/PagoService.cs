@@ -62,5 +62,19 @@ namespace BudgetManager.Services.Implementations
             int id = await _pagoRepository.InsertAsync(pago);
             return id > 0;
         }
+
+        public async Task<IEnumerable<ReporteIngresoDto>> GetReporteIngresosAsync(int mes, int anio)
+        {
+            var pagos = await _pagoRepository.GetByMesAnioAsync(mes, anio);
+            return pagos.Select(p => new ReporteIngresoDto
+            {
+                Id = p.Id,
+                IdPresupuesto = p.IdPresupuesto,
+                FechaPago = p.FechaPago,
+                NombreCliente = p.Presupuesto?.Cliente?.Nombre ?? "(sin cliente)",
+                Tratamiento = p.Presupuesto?.Tratamiento ?? "(sin tratamiento)",
+                MontoPagado = p.MontoPagado
+            });
+        }
     }
 }

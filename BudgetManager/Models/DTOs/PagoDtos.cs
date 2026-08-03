@@ -17,4 +17,18 @@ namespace BudgetManager.Models.DTOs
         public decimal MontoPagado { get; set; }
         public DateTime FechaPago { get; set; } = DateTime.Now;
     }
+
+    /// <summary>
+    /// Fila de ingreso para el reporte mensual: un pago realizado, con el paciente
+    /// y el tratamiento del presupuesto al que pertenece.
+    /// </summary>
+    public class ReporteIngresoDto
+    {
+        public int Id { get; set; }
+        public int IdPresupuesto { get; set; }
+        public DateTime FechaPago { get; set; }
+        public string NombreCliente { get; set; } = string.Empty;
+        public string Tratamiento { get; set; } = string.Empty;
+        public decimal MontoPagado { get; set; }
+    }
 }

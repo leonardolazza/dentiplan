@@ -31,6 +31,21 @@ namespace BudgetManager.Repositories.Implementations
                 $"Error al calcular total pagado del presupuesto ID ({presupuestoId}).", context);
         }
 
+        public async Task<IEnumerable<Pago>> GetByMesAnioAsync(int mes, int anio, BudgetDbContext? context = null)
+        {
+            return await ExecuteAsync(async db =>
+                await db.Pagos
+                    .AsNoTracking()
+                    .Include(p => p.Presupuesto!)
+                        .ThenInclude(pr => pr!.Cliente!)
+                    .Where(p => p.Activo
+                                && p.FechaPago.Month == mes
+                                && p.FechaPago.Year == anio)
+                    .OrderBy(p => p.FechaPago)
+                    .ToListAsync(),
+                $"Error al consultar pagos del mes {mes}/{anio}.", context);
+        }
+
         public async Task<int> InsertAsync(Pago pago, BudgetDbContext? context = null)
             => await InsertInternalAsync(pago, context, "Error al registrar pago en la base de datos.");
 

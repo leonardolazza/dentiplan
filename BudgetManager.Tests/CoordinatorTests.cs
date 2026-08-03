@@ -59,6 +59,9 @@ namespace BudgetManager.Tests
         public bool RegistrarLlamado = false;
         public Task<OperationResult<bool>> RegistrarPagoAsync(CreatePagoDto dto)
         { RegistrarLlamado = true; return Task.FromResult(OperationResult<bool>.Ok(true, "pago ok")); }
+
+        public Task<OperationResult<IEnumerable<ReporteIngresoDto>>> GetReporteIngresosAsync(int mes, int anio)
+            => Task.FromResult(OperationResult<IEnumerable<ReporteIngresoDto>>.Ok(new List<ReporteIngresoDto>()));
     }
 
     internal class StubAnotacionController : IAnotacionController

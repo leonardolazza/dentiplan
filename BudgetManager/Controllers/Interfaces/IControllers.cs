@@ -27,6 +27,7 @@ namespace BudgetManager.Controllers.Interfaces
     public interface IPagoController
     {
         Task<OperationResult<bool>> RegistrarPagoAsync(CreatePagoDto dto);
+        Task<OperationResult<IEnumerable<ReporteIngresoDto>>> GetReporteIngresosAsync(int mes, int anio);
     }
 
     public interface IAnotacionController

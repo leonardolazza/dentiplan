@@ -254,6 +254,26 @@ namespace BudgetManager
             }
             cmbPresMes.SelectedIndex = DateTime.Now.Month - 1;
             cmbEditMes.SelectedIndex = DateTime.Now.Month - 1;
+
+            CargarCombosReporte(meses);
+        }
+
+        private void CargarCombosReporte(string[] meses)
+        {
+            if (cmbReporteMes != null)
+            {
+                cmbReporteMes.Items.Clear();
+                foreach (var mes in meses) cmbReporteMes.Items.Add(mes);
+                cmbReporteMes.SelectedIndex = DateTime.Now.Month - 1;
+            }
+            if (cmbReporteAnio != null)
+            {
+                cmbReporteAnio.Items.Clear();
+                int anioActual = DateTime.Now.Year;
+                for (int a = anioActual - 3; a <= anioActual + 1; a++)
+                    cmbReporteAnio.Items.Add(a.ToString());
+                cmbReporteAnio.SelectedIndex = cmbReporteAnio.Items.Count - 3; // año actual
+            }
         }
 
         public void ConectarAutocompletadoTratamientos()
@@ -640,6 +660,44 @@ namespace BudgetManager
             var result = MessageBox.Show(mensaje, titulo, MessageBoxButton.YesNo,
                 peligroso ? MessageBoxImage.Stop : MessageBoxImage.Warning, MessageBoxResult.No);
             return result == MessageBoxResult.Yes;
+        }
+
+        // ===================================================================
+        //  Reportes de Ingresos (pantalla)
+        // ===================================================================
+
+        private void BtnReportesIngresos_Click(object sender, RoutedEventArgs e)
+        {
+            MostrarTab(2);
+            _ = CargarReporteIngresosAsync();
+        }
+
+        private void BtnGenerarReporte_Click(object sender, RoutedEventArgs e)
+        {
+            _ = CargarReporteIngresosAsync();
+        }
+
+        private async Task CargarReporteIngresosAsync()
+        {
+            if (_pagoController == null || cmbReporteMes == null || cmbReporteAnio == null) return;
+
+            int mes = (cmbReporteMes.SelectedIndex >= 0 ? cmbReporteMes.SelectedIndex + 1 : DateTime.Now.Month);
+            int anio = int.TryParse(cmbReporteAnio.SelectedItem?.ToString(), out int a) ? a : DateTime.Now.Year;
+
+            var result = await _pagoController.GetReporteIngresosAsync(mes, anio);
+            if (!result.Success || result.Data == null)
+            {
+                MostrarAdvertencia(result.Message ?? "No se pudo generar el reporte.", "Reporte de Ingresos");
+                return;
+            }
+
+            var ingresos = result.Data.ToList();
+            if (dgvReporteIngresos != null)
+                dgvReporteIngresos.ItemsSource = ingresos;
+
+            decimal total = ingresos.Sum(i => i.MontoPagado);
+            if (lblReporteTotal != null)
+                lblReporteTotal.Text = total.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"));
         }
     }
 }

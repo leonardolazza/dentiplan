@@ -196,6 +196,7 @@ namespace BudgetManager.Tests
             public Task<IEnumerable<Pago>> GetAllActiveAsync(BudgetDbContext? context = null) => Task.FromResult(Enumerable.Empty<Pago>());
             public Task<PagedResult<Pago>> GetPagedAsync(int pageNumber, int pageSize, BudgetDbContext? context = null) => Task.FromResult(new PagedResult<Pago>(new List<Pago>(), 0, pageNumber, pageSize));
             public Task<decimal> GetTotalPagadoByPresupuestoIdAsync(int presupuestoId, BudgetDbContext? context = null) => Task.FromResult(_totalPagado);
+            public Task<IEnumerable<Pago>> GetByMesAnioAsync(int mes, int anio, BudgetDbContext? context = null) => Task.FromResult(Enumerable.Empty<Pago>());
             public Task<int> InsertAsync(Pago p, BudgetDbContext? context = null) => Task.FromResult(0);
             public Task<int> SoftDeleteAsync(int id, BudgetDbContext? context = null) => Task.FromResult(0);
             public Task<int> SoftDeleteByPresupuestoIdAsync(int presupuestoId, BudgetDbContext? context = null) => Task.FromResult(0);

@@ -8,5 +8,6 @@ namespace BudgetManager.Services.Interfaces
     {
         Task<IEnumerable<PagoDto>> GetAllActiveAsync();
         Task<bool> RegistrarPagoAsync(CreatePagoDto dto);
+        Task<IEnumerable<ReporteIngresoDto>> GetReporteIngresosAsync(int mes, int anio);
     }
 }
