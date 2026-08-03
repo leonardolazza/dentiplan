@@ -59,6 +59,9 @@ namespace BudgetManager
                 builder.DrawSectionTitle("Plan de pagos");
                 builder.DrawCuotasTable(cuotas, montoTotal);
 
+                // ---- Cuadro de seguimiento de pagos (se completa a mano) ----
+                builder.DrawSeguimientoPagos(montoTotal, 6);
+
                 // ---- Conformidad, autorización y firmas ----
                 builder.DrawConformityAndSignatures();
 
@@ -296,13 +299,61 @@ namespace BudgetManager
                 _y += rowH + 16;
             }
 
+            public void DrawSeguimientoPagos(decimal montoTotal, int filas = 6)
+            {
+                // Salta de página si no cabe el bloque completo (título + referencia + tabla)
+                double rowH = 30;
+                double headerH = 26;
+                double blockH = 22 + 16 + 16 + headerH + (filas * rowH) + 10;
+                EnsureSpace(blockH);
+
+                DrawSectionTitle("Cuadro de seguimiento de pagos");
+
+                // Referencia del presupuesto total a descontar
+                _gfx.DrawString("Presupuesto total: " + montoTotal.ToString("C2", _culture) +
+                    "  (completar a mano cuando el paciente abone)",
+                    FontValue, _brushBlack, new XPoint(_margin, _y));
+                _y += 18;
+
+                // Columnas: Fecha | Monto abonado | Saldo restante del presupuesto
+                double[] colW = { 110, 150, _contentWidth - 110 - 150 };
+                string[] headers = { "Fecha", "Monto abonado", "Saldo restante del presupuesto" };
+
+                // Cabecera
+                double currentX = _margin;
+                for (int i = 0; i < headers.Length; i++)
+                {
+                    var rect = new XRect(currentX, _y, colW[i], headerH);
+                    _gfx.DrawRectangle(_brushHeaderBg, rect);
+                    _gfx.DrawRectangle(_penBorder, rect);
+                    _gfx.DrawString(headers[i], FontTableHeader, _brushBlack, rect, XStringFormats.Center);
+                    currentX += colW[i];
+                }
+                _y += headerH;
+
+                // Filas vacías (celdas en blanco para completar a mano)
+                for (int r = 0; r < filas; r++)
+                {
+                    EnsureSpace(rowH);
+                    double cx = _margin;
+                    for (int i = 0; i < colW.Length; i++)
+                    {
+                        var rect = new XRect(cx, _y, colW[i], rowH);
+                        _gfx.DrawRectangle(_penBorder, rect);
+                        cx += colW[i];
+                    }
+                    _y += rowH;
+                }
+                _y += 12;
+            }
+
             private void DrawTableHeaderRow(string[] headers, double[] colW, double h)
             {
                 double x = _margin;
                 for (int i = 0; i < headers.Length; i++)
                 {
                     var rect = new XRect(x, _y, colW[i], h);
-                    _gfx.DrawRectangle(_brushHeaderBg, rect);
+                    _gfx!.DrawRectangle(_brushHeaderBg, rect);
                     _gfx.DrawRectangle(_penBorder, rect);
                     _gfx.DrawString(headers[i], FontTableHeader, _brushBlack, rect, XStringFormats.Center);
                     x += colW[i];
