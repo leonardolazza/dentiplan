@@ -60,7 +60,7 @@ namespace BudgetManager
                 builder.DrawCuotasTable(cuotas, montoTotal);
 
                 // ---- Cuadro de seguimiento de pagos (se completa a mano) ----
-                builder.DrawSeguimientoPagos(montoTotal, 6);
+                builder.DrawSeguimientoPagos(montoTotal, 9);
 
                 // ---- Conformidad, autorización y firmas ----
                 builder.DrawConformityAndSignatures();
@@ -398,11 +398,12 @@ namespace BudgetManager
                 double colW = 220;
 
                 _gfx!.DrawLine(_penDark, _margin, lineY, _margin + colW, lineY);
-                _gfx.DrawString("Firma del Paciente", FontTableBody, _brushBlack, new XPoint(_margin, lineY + 6));
+                _gfx.DrawString("Firma del Paciente", FontTableBody, _brushBlack,
+                    new XRect(_margin, lineY + 6, colW, 16), XStringFormats.Center);
 
                 _gfx.DrawLine(_penDark, _margin + _contentWidth - colW, lineY, _margin + _contentWidth, lineY);
                 _gfx.DrawString("Firma del Profesional", FontTableBody, _brushBlack,
-                    new XPoint(_margin + _contentWidth - colW, lineY + 6));
+                    new XRect(_margin + _contentWidth - colW, lineY + 6, colW, 16), XStringFormats.Center);
 
                 _y = lineY + 30;
             }
