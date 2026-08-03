@@ -82,7 +82,7 @@ namespace BudgetManager
                 return File.ReadAllBytes(fallback);
             }
 
-            return null;
+            return null!;
         }
     }
 }

@@ -97,8 +97,8 @@ namespace BudgetManager
             public XFont FontTotal { get; }
             public XFont FontSmall { get; }
 
-            private PdfPage? _page;
-            private XGraphics? _gfx;
+            private PdfPage _page = null!;
+            private XGraphics _gfx = null!;
             private double _contentWidth;
             private double _contentTop;
             private double _pageBottom;
@@ -389,11 +389,12 @@ namespace BudgetManager
 
                 DrawSectionTitle("Conformidad y autorización");
                 DrawWrappedText(texto, FontTerminos);
-
-                // Firmas: justo debajo del texto, o hacia el fondo de la página si es el último bloque
+                // Firmas: centradas en el espacio libre de la página cuando hay holgura,
+                // para no dejar ni hueco gigante en medio ni amontonar arriba.
                 double needed = 50;
                 EnsureSpace(needed);
-                double lineY = Math.Max(_y + 24, _pageBottom - 50);
+                double centro = (_y + _pageBottom) / 2;
+                double lineY = Math.Max(_y + 24, centro);
                 double colW = 220;
 
                 _gfx!.DrawLine(_penDark, _margin, lineY, _margin + colW, lineY);
