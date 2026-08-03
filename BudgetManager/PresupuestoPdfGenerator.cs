@@ -163,12 +163,8 @@ namespace BudgetManager
             {
                 double h = _page.Height.Point;
                 string footer = $"Página {_pageNumber}";
-                var size = _gfx.MeasureString(footer, FontSmall);
                 _gfx.DrawString(footer, FontSmall, XBrushes.Gray,
                     new XPoint(_margin, h - 30));
-                _gfx.DrawString("Generado por Gestor de Presupuestos · leonardo lazzaroni",
-                    FontSmall, XBrushes.Gray,
-                    new XRect(0, h - 30, _page.Width.Point - _margin, 16), XStringFormats.TopRight);
             }
 
             public void FinalizeLastPage() => FinalizePage();
@@ -319,7 +315,7 @@ namespace BudgetManager
                 for (int i = 0; i < values.Length; i++)
                 {
                     var rect = new XRect(x, _y, colW[i], h);
-                    _gfx.DrawRectangle(_penBorder, rect);
+                    _gfx!.DrawRectangle(_penBorder, rect);
                     _gfx.DrawString(values[i] ?? "", FontTableBody, _brushBlack, rect, XStringFormats.Center);
                     x += colW[i];
                 }

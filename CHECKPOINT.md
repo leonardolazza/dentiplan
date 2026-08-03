@@ -1,7 +1,7 @@
 # CHECKPOINT — Gestor de Presupuestos
 
 > **Para retomar:** decile a Hermes **"leelo"** y este archivo lo pone al día.
-> Última actualización: 2026-08-01 · commit `e8e1f30` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
+> Última actualización: 2026-08-03 · commit `6a48345` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
 
 ---
 
@@ -36,7 +36,7 @@ C:\Users\Leo\Desktop\gestor de presupuestos\
 Con `IUnitOfWork` / `UnitOfWorkFactory` para transacciones compartidas.
 
 <!-- AUTO:cuentas:start -->
-**Datos en la BD** (verificado con sqlcmd): clientes 10 · presupuestos 11 · cuotas 32 · pagos 6 · anotaciones 5
+**Datos en la BD** (verificado con sqlcmd): clientes 10 · presupuestos 11 · cuotas 52 · pagos 6 · anotaciones 5
 <!-- AUTO:cuentas:end -->
 
 ---
@@ -46,6 +46,11 @@ Con `IUnitOfWork` / `UnitOfWorkFactory` para transacciones compartidas.
 <!-- AUTO:estado:start -->
 ```
 git log --oneline
+  6a48345 pdf: titulo PRESUPUESTO y mejor espaciado entre secciones
+  59aa7d2 pdf: rediseno profesional con paginacion automatica y ajuste a paginas
+  709df1a ui: botones de paginacion con flechas MDL2 y tooltip Anterior/Siguiente
+  a0e66cb ui: corrige texto cortado en botones Cobrar/Entendido del banner de alertas
+  e6b785f ui: reemplaza emojis por iconos vectoriales Segoe MDL2 (no se cortan)
   e8e1f30 test: quita warning CS1998 en test de CancelarEdicion (void, no async)
   7461116 test: cubre EditorCoordinator (7 metodos + ramas DNI/confirmacion/PDF)
   2fd608f ui: header sin logo, autor 'creado por leonardo lazzaroni', Editar Aranceles siempre visible
