@@ -137,6 +137,24 @@ namespace BudgetManager
         private async void BtnEliminarCliente_Click(object sender, RoutedEventArgs e) => await _editorCoordinator.EliminarClienteAsync();
         private async void BtnEditRegistrarPago_Click(object sender, RoutedEventArgs e) => await _editorCoordinator.RegistrarPagoAsync();
         private async void BtnEditAgregarAnotacion_Click(object sender, RoutedEventArgs e) => await _editorCoordinator.AgregarAnotacionAsync();
+
+        private void BtnVerAnotacionesDetalle_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentEditClienteId <= 0)
+            {
+                MessageBox.Show("Seleccione un presupuesto y su cliente para ver el historial de anotaciones.",
+                    "Aviso", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            string nombre = lblEditCliente?.Text?.Replace("Cliente: ", "")?.Trim() ?? string.Empty;
+            var ventana = new AnotacionesDetalleWindow(_currentEditClienteId, nombre, _anotacionController)
+            {
+                Owner = this
+            };
+            ventana.ShowDialog();
+        }
+
         private async void BtnExportarPdf_Click(object sender, RoutedEventArgs e) => await _editorCoordinator.ExportarPdfAsync();
 
         private void BtnEditarAranceles_Click(object sender, RoutedEventArgs e)

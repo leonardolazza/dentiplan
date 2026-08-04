@@ -665,7 +665,7 @@
                                 <GroupBox Header="ANOTACIONES E HISTORIAL DEL CLIENTE">
                                     <StackPanel>
                                         <ListBox x:Name="lstEditAnotaciones" Height="100" Background="#334155" Foreground="#f8fafc" BorderBrush="#475569" Margin="0,0,0,8"/>
-                                        <Grid>
+                                        <Grid Margin="0,0,0,8">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
@@ -678,6 +678,12 @@
                                                 </StackPanel>
                                             </Button>
                                         </Grid>
+                                        <Button Style="{StaticResource BtnTeal}" Click="BtnVerAnotacionesDetalle_Click" HorizontalAlignment="Left" AutomationProperties.Name="VerAnotacionesDetalle" AutomationProperties.HelpText="Abre la ventana de detalle de anotaciones del cliente">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE7C1;"/>
+                                                <TextBlock Text="Ver anotaciones en detalle" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
                                     </StackPanel>
                                 </GroupBox>
 
