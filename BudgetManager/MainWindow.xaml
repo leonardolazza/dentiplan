@@ -262,7 +262,7 @@
             </StackPanel>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="btnReportesIngresos" Style="{StaticResource BtnBlue}" Padding="16,8" FontSize="14" FontWeight="Bold" Height="40" Margin="0,0,10,0" Click="BtnReportesIngresos_Click">
+                <Button x:Name="btnReportesIngresos" Style="{StaticResource BtnBlue}" Padding="16,8" FontSize="13" Cursor="Hand" AutomationProperties.Name="ReportesIngresos" Click="BtnReportesIngresos_Click">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE9D2;"/>
                         <TextBlock Text="Reportes de Ingresos" VerticalAlignment="Center"/>
@@ -721,109 +721,6 @@
                                 </StackPanel>
                             </Button>
                         </Grid>
-                    </Grid>
-                </TabItem>
-                <!-- Pestaña 3: Reportes de Ingresos del Mes -->
-                <TabItem Header="Reportes">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-
-                        <!-- Selector de período -->
-                        <Border Grid.Row="0" Background="#334155" CornerRadius="8" Padding="12" Margin="0,0,0,10" BorderBrush="#475569" BorderThickness="1">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="160"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="100"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-
-                                <TextBlock Grid.Column="0" Text="Mes:" Foreground="#94a3b8" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"/>
-                                <ComboBox Grid.Column="1" x:Name="cmbReporteMes" Height="30"/>
-
-                                <TextBlock Grid.Column="2" Text="Año:" Foreground="#94a3b8" VerticalAlignment="Center" Margin="12,0,8,0" FontSize="12"/>
-                                <ComboBox Grid.Column="3" x:Name="cmbReporteAnio" Height="30"/>
-
-                                <Button Grid.Column="5" x:Name="btnGenerarReporte" Style="{StaticResource BtnTeal}" Height="36" Padding="16,8" Click="BtnGenerarReporte_Click">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE9F9;"/>
-                                        <TextBlock Text="Generar Reporte" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Button>
-                            </Grid>
-                        </Border>
-
-                        <!-- Tabla de ingresos -->
-                        <GroupBox Grid.Row="1" Header="INGRESOS DEL PERÍODO">
-                            <DataGrid x:Name="dgvReporteIngresos"
-                                      AutoGenerateColumns="False"
-                                      IsReadOnly="True"
-                                      SelectionMode="Single"
-                                      HeadersVisibility="Column"
-                                      CanUserResizeColumns="False"
-                                      CanUserResizeRows="False"
-                                      CanUserReorderColumns="False"
-                                      Background="#1e293b"
-                                      RowBackground="#1e293b"
-                                      AlternatingRowBackground="#334155"
-                                      BorderThickness="0"
-                                      GridLinesVisibility="Horizontal"
-                                      HorizontalGridLinesBrush="#475569">
-                                <DataGrid.Resources>
-                                    <Style TargetType="DataGridColumnHeader">
-                                        <Setter Property="Background" Value="#334155"/>
-                                        <Setter Property="Foreground" Value="#f8fafc"/>
-                                        <Setter Property="Padding" Value="10,6"/>
-                                        <Setter Property="FontWeight" Value="SemiBold"/>
-                                        <Setter Property="BorderThickness" Value="0,0,1,1"/>
-                                        <Setter Property="BorderBrush" Value="#475569"/>
-                                    </Style>
-                                    <Style TargetType="DataGridRow">
-                                        <Setter Property="Foreground" Value="#f8fafc"/>
-                                        <Setter Property="Height" Value="32"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter Property="Background" Value="#0d9488"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </DataGrid.Resources>
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Fecha" Binding="{Binding FechaPago, StringFormat={}{0:dd/MM/yyyy}}" Width="110" IsReadOnly="True"/>
-                                    <DataGridTextColumn Header="Paciente" Binding="{Binding NombreCliente}" Width="1.6*" IsReadOnly="True"/>
-                                    <DataGridTextColumn Header="Tratamiento" Binding="{Binding Tratamiento}" Width="2*" IsReadOnly="True"/>
-                                    <DataGridTextColumn Header="Monto" Binding="{Binding MontoPagado, StringFormat={}{0:C2}}" Width="120" IsReadOnly="True">
-                                        <DataGridTextColumn.ElementStyle>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="TextAlignment" Value="Right"/>
-                                                <Setter Property="Margin" Value="0,0,8,0"/>
-                                                <Setter Property="Foreground" Value="#34d399"/>
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                            </Style>
-                                        </DataGridTextColumn.ElementStyle>
-                                    </DataGridTextColumn>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </GroupBox>
-
-                        <!-- Total del período -->
-                        <Border Grid.Row="2" Background="#1e293b" CornerRadius="8" Padding="12,10" Margin="0,10,0,0" BorderBrush="#0d9488" BorderThickness="1">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="TOTAL INGRESOS DEL PERÍODO" FontWeight="Bold" Foreground="#f8fafc" VerticalAlignment="Center"/>
-                                <TextBlock x:Name="lblReporteTotal" Grid.Column="1" Text="$ 0,00" FontSize="18" FontWeight="Bold" Foreground="#34d399" HorizontalAlignment="Right"/>
-                            </Grid>
-                        </Border>
                     </Grid>
                 </TabItem>
             </TabControl>
