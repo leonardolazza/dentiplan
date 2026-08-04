@@ -95,6 +95,7 @@
     <Grid Margin="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="230"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
@@ -126,8 +127,19 @@
             </Grid>
         </Border>
 
+        <!-- Gráfico de evolución de ingresos (WPF nativo, sin dependencias) -->
+        <GroupBox Grid.Row="1" Header="EVOLUCIÓN DE INGRESOS (ÚLTIMOS 12 MESES)">
+            <Canvas x:Name="graficoCanvas" Background="#1e293b" Margin="0">
+                <Canvas.Resources>
+                    <Style TargetType="Rectangle">
+                        <Setter Property="SnapsToDevicePixels" Value="True"/>
+                    </Style>
+                </Canvas.Resources>
+            </Canvas>
+        </GroupBox>
+
         <!-- Tabla de ingresos -->
-        <GroupBox Grid.Row="1" Header="INGRESOS DEL PERÍODO">
+        <GroupBox Grid.Row="2" Header="INGRESOS DEL PERÍODO">
             <DataGrid x:Name="dgvReporteIngresos"
                       AutoGenerateColumns="False"
                       IsReadOnly="True"
@@ -181,7 +193,7 @@
         </GroupBox>
 
         <!-- Total del período -->
-        <Border Grid.Row="2" Background="#1e293b" CornerRadius="8" Padding="12,10" Margin="0,10,0,0" BorderBrush="#0d9488" BorderThickness="1">
+        <Border Grid.Row="3" Background="#1e293b" CornerRadius="8" Padding="12,10" Margin="0,10,0,0" BorderBrush="#0d9488" BorderThickness="1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>

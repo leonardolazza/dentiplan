@@ -76,5 +76,19 @@ namespace BudgetManager.Services.Implementations
                 MontoPagado = p.MontoPagado
             });
         }
+
+        public async Task<IEnumerable<IngresoMensualDto>> GetIngresosPorMesAsync(DateTime desde, DateTime hasta)
+        {
+            if (desde > hasta)
+                throw new ValidationException("La fecha 'desde' no puede ser mayor que 'hasta'.");
+            return await _pagoRepository.GetIngresosPorMesAsync(desde, hasta);
+        }
+
+        public async Task<IEnumerable<PagoDto>> GetByClienteIdAsync(int clienteId)
+        {
+            if (clienteId <= 0)
+                throw new ValidationException("ID de cliente inválido.");
+            return await _pagoRepository.GetByClienteIdAsync(clienteId);
+        }
     }
 }

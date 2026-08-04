@@ -11,6 +11,7 @@ using BudgetManager.Coordinadores;
 using BudgetManager.Helpers;
 using BudgetManager.Models.Catalogos;
 using BudgetManager.Models.DTOs;
+using BudgetManager.Services.Interfaces;
 
 namespace BudgetManager
 {
@@ -25,6 +26,7 @@ namespace BudgetManager
         private readonly PresupuestoController _presupuestoController;
         private readonly PagoController _pagoController;
         private readonly AnotacionController _anotacionController;
+        private readonly IBackupService _backupService;
 
         private readonly PresupuestoCoordinator _presupuestoCoordinator;
         private readonly EditorCoordinator _editorCoordinator;
@@ -33,7 +35,7 @@ namespace BudgetManager
         private int _currentEditClienteId = -1;
         private int _currentEditBudgetId = -1;
         private string _originalEditDni = string.Empty;
-        private bool _alertsDismissed = false;
+        private List<CuotaPorVencerDto> _cuotasPorVencer = new();
 
         // Lista local de la página actual para filtrado en memoria
         private IEnumerable<PresupuestoDetalleDto> _listadoGeneral = new List<PresupuestoDetalleDto>();
@@ -42,12 +44,14 @@ namespace BudgetManager
             ClienteController clienteController,
             PresupuestoController presupuestoController,
             PagoController pagoController,
-            AnotacionController anotacionController)
+            AnotacionController anotacionController,
+            IBackupService backupService)
         {
             _clienteController = clienteController;
             _presupuestoController = presupuestoController;
             _pagoController = pagoController;
             _anotacionController = anotacionController;
+            _backupService = backupService;
 
             _presupuestoCoordinator = new PresupuestoCoordinator(_presupuestoController, this);
             _editorCoordinator = new EditorCoordinator(
@@ -57,6 +61,7 @@ namespace BudgetManager
             InitializeComponent();
 
             this.Loaded += MainWindow_Loaded;
+            this.Closing += MainWindow_Closing;
         }
 
         private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -104,8 +109,74 @@ namespace BudgetManager
                 await _presupuestoCoordinator.CambiarTamanoPaginaAsync(newSize);
         }
 
-        private void BtnVerAlertas_Click(object sender, RoutedEventArgs e) => _presupuestoCoordinator.VerAlertasSolicitado();
-        private void BtnAceptarAlerta_Click(object sender, RoutedEventArgs e) => _presupuestoCoordinator.AceptarAlertasSolicitado();
+        private void BtnVerAlertas_Click(object sender, RoutedEventArgs e)
+        {
+            if (_cuotasPorVencer == null || _cuotasPorVencer.Count == 0) return;
+            var ventana = new AlertasCuotasWindow(_cuotasPorVencer, async id => await _editorCoordinator.CargarPresupuestoAsync(id));
+            ventana.Owner = this;
+            ventana.ShowDialog();
+        }
+
+        private async void BtnHistoriaPaciente_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentEditClienteId <= 0)
+            {
+                MessageBox.Show("Seleccione un presupuesto para cargar la edición del paciente.", "Historia del paciente", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sfd = new Microsoft.Win32.SaveFileDialog
+            {
+                FileName = $"Historia_Paciente_{_currentEditClienteId}.pdf",
+                Filter = "Documento PDF (*.pdf)|*.pdf",
+                Title = "Guardar historia del paciente"
+            };
+            if (sfd.ShowDialog() != true) return;
+
+            try
+            {
+                var cliente = await _clienteController.GetByIdAsync(_currentEditClienteId);
+                var presus = await _presupuestoController.GetByClienteIdAsync(_currentEditClienteId);
+                var pagos = await _pagoController.GetByClienteIdAsync(_currentEditClienteId);
+                var notas = await _anotacionController.GetByClienteIdAsync(_currentEditClienteId);
+
+                string nombre = cliente.Data?.Nombre ?? "(sin nombre)";
+                string contacto = cliente.Data?.Contacto ?? "";
+
+                PresupuestoPdfGenerator.GenerarPdfHistoriaPaciente(
+                    sfd.FileName,
+                    nombre,
+                    contacto,
+                    presus.Data ?? new List<PresupuestoDetalleDto>(),
+                    notas.Data ?? new List<AnotacionDto>(),
+                    pagos.Data ?? new List<PagoDto>());
+
+                var psi = new System.Diagnostics.ProcessStartInfo(sfd.FileName) { UseShellExecute = true };
+                System.Diagnostics.Process.Start(psi);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"No se pudo generar la historia del paciente: {ex.Message}", "Historia del paciente", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        private async void BtnBackup_Click(object sender, RoutedEventArgs e)
+        {
+            var result = await _backupService.BackupNowAsync();
+            if (result.Success)
+                MessageBox.Show(result.Message, "Backup de la base de datos", MessageBoxButton.OK, MessageBoxImage.Information);
+            else
+                MessageBox.Show(result.Message ?? "No se pudo generar el backup.", "Backup de la base de datos", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+        {
+            // Backup automático al cerrar (fire-and-forget, no bloquea el cierre).
+            _ = Task.Run(async () =>
+            {
+                try { await _backupService.BackupNowAsync(); }
+                catch { /* el cierre no debe fallar por un error de backup */ }
+            });
+        }
 
         private async void BtnGuardarUnificado_Click(object sender, RoutedEventArgs e) => await _presupuestoCoordinator.GuardarUnificadoAsync();
 
@@ -118,12 +189,6 @@ namespace BudgetManager
                     _ = _editorCoordinator.CargarPresupuestoAsync(selected.Id);
             }
             catch (Exception) { /* prevención de cuelgue si no hay fila */ }
-        }
-
-        private void BtnAlertaCobrar_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button btn && btn.Tag is int id)
-                _ = _editorCoordinator.CargarPresupuestoAsync(id);
         }
 
         private void TxtEditDni_TextChanged(object sender, TextChangedEventArgs e)
@@ -218,35 +283,21 @@ namespace BudgetManager
             dgvPresupuestos.ItemsSource = filtered;
         }
 
-        public void MostrarAlertas(IEnumerable<PresupuestoDetalleDto> alertas, bool alertasDescartadas)
+        public void MostrarAlertasCuotas(IEnumerable<CuotaPorVencerDto> cuotas)
         {
-            if (lstAlertas == null) return;
-            int deudasActivas = alertas?.Count() ?? 0;
-            lstAlertas.ItemsSource = alertas?.ToList();
+            _cuotasPorVencer = (cuotas ?? new List<CuotaPorVencerDto>()).ToList();
+            if (btnAlertasHeader == null) return;
 
-            if (deudasActivas > 0)
+            if (_cuotasPorVencer.Count > 0)
             {
-                if (btnAlertasHeader != null) btnAlertasHeader.Content = $"⚠️ Ver Alertas ({deudasActivas})";
-                if (lblAlertaInfo != null) lblAlertaInfo.Text = $"* Se detectaron {deudasActivas} cobro(s) pendiente(s) este mes.";
-                if (grpAlertas != null) grpAlertas.Header = "⚠️ Notificaciones del Mes Actual (Avisos de Falta de Pago)";
-
-                if (!alertasDescartadas)
-                {
-                    if (grpAlertas != null) grpAlertas.Visibility = Visibility.Visible;
-                    if (btnAlertasHeader != null) btnAlertasHeader.Visibility = Visibility.Collapsed;
-                }
-                else
-                {
-                    if (grpAlertas != null) grpAlertas.Visibility = Visibility.Collapsed;
-                    if (btnAlertasHeader != null) btnAlertasHeader.Visibility = Visibility.Visible;
-                }
+                btnAlertasHeader.Content = $"⏰ Cuotas por vencer ({_cuotasPorVencer.Count})";
+                btnAlertasHeader.Visibility = Visibility.Visible;
+                btnAlertasHeader.ToolTip = "Hay cuotas próximas a vencer o vencidas. Haga clic para ver el detalle.";
             }
             else
             {
-                if (grpAlertas != null) grpAlertas.Visibility = Visibility.Collapsed;
-                if (btnAlertasHeader != null) btnAlertasHeader.Visibility = Visibility.Collapsed;
+                btnAlertasHeader.Visibility = Visibility.Collapsed;
             }
-            _alertsDismissed = alertasDescartadas;
         }
 
         public void LimpiarAlta()

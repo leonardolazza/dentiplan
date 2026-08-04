@@ -42,6 +42,10 @@ namespace BudgetManager.Tests
             => Task.FromResult(OperationResult<decimal>.Ok(Saldo));
         public Task<OperationResult<bool>> ActualizarUnificadoAsync(UpdatePresupuestoDto dto)
             => Task.FromResult(ResultadoActualizar);
+        public Task<OperationResult<IEnumerable<PresupuestoDetalleDto>>> GetByClienteIdAsync(int clienteId)
+            => Task.FromResult(OperationResult<IEnumerable<PresupuestoDetalleDto>>.Ok(new List<PresupuestoDetalleDto>()));
+        public Task<OperationResult<IEnumerable<CuotaPorVencerDto>>> GetCuotasPorVencerAsync(DateTime desde, DateTime hasta)
+            => Task.FromResult(OperationResult<IEnumerable<CuotaPorVencerDto>>.Ok(new List<CuotaPorVencerDto>()));
     }
 
     internal class StubClienteController : IClienteController
@@ -62,6 +66,10 @@ namespace BudgetManager.Tests
 
         public Task<OperationResult<IEnumerable<ReporteIngresoDto>>> GetReporteIngresosAsync(int mes, int anio)
             => Task.FromResult(OperationResult<IEnumerable<ReporteIngresoDto>>.Ok(new List<ReporteIngresoDto>()));
+        public Task<OperationResult<IEnumerable<IngresoMensualDto>>> GetIngresosPorMesAsync(DateTime desde, DateTime hasta)
+            => Task.FromResult(OperationResult<IEnumerable<IngresoMensualDto>>.Ok(new List<IngresoMensualDto>()));
+        public Task<OperationResult<IEnumerable<PagoDto>>> GetByClienteIdAsync(int clienteId)
+            => Task.FromResult(OperationResult<IEnumerable<PagoDto>>.Ok(new List<PagoDto>()));
     }
 
     internal class StubAnotacionController : IAnotacionController
@@ -86,7 +94,7 @@ namespace BudgetManager.Tests
         public CreatePresupuestoUnificadoDto DatoAltaDevuelto = new CreatePresupuestoUnificadoDto();
 
         public void MostrarListado(PagedResult<PresupuestoDetalleDto> paged) => UltimoListado = paged;
-        public void MostrarAlertas(IEnumerable<PresupuestoDetalleDto> alertas, bool a) => AlertasMostradas++;
+        public void MostrarAlertasCuotas(IEnumerable<CuotaPorVencerDto> cuotas) => AlertasMostradas++;
         public void LimpiarAlta() => VecesLimpiarAlta++;
         public void InicializarFechasAlta() { }
         public void CargarMesesAlta() { }

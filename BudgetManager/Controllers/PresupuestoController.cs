@@ -204,5 +204,41 @@ namespace BudgetManager.Controllers
                 return OperationResult<IEnumerable<CuotaDto>>.Fail($"Error al obtener cuotas: {ex.Message}");
             }
         }
+
+        public async Task<OperationResult<IEnumerable<PresupuestoDetalleDto>>> GetByClienteIdAsync(int clienteId)
+        {
+            try
+            {
+                if (clienteId <= 0) return OperationResult<IEnumerable<PresupuestoDetalleDto>>.Fail("ID de cliente inválido.");
+                var list = await _presupuestoService.GetByClienteIdAsync(clienteId);
+                return OperationResult<IEnumerable<PresupuestoDetalleDto>>.Ok(list);
+            }
+            catch (AppException appEx)
+            {
+                return OperationResult<IEnumerable<PresupuestoDetalleDto>>.Fail(appEx.Message);
+            }
+            catch (Exception ex)
+            {
+                return OperationResult<IEnumerable<PresupuestoDetalleDto>>.Fail($"Error al obtener presupuestos del cliente: {ex.Message}");
+            }
+        }
+
+        public async Task<OperationResult<IEnumerable<CuotaPorVencerDto>>> GetCuotasPorVencerAsync(DateTime desde, DateTime hasta)
+        {
+            try
+            {
+                if (desde > hasta) return OperationResult<IEnumerable<CuotaPorVencerDto>>.Fail("La fecha 'desde' no puede ser mayor que 'hasta'.");
+                var list = await _presupuestoService.GetCuotasPorVencerAsync(desde, hasta);
+                return OperationResult<IEnumerable<CuotaPorVencerDto>>.Ok(list);
+            }
+            catch (AppException appEx)
+            {
+                return OperationResult<IEnumerable<CuotaPorVencerDto>>.Fail(appEx.Message);
+            }
+            catch (Exception ex)
+            {
+                return OperationResult<IEnumerable<CuotaPorVencerDto>>.Fail($"Error al obtener cuotas por vencer: {ex.Message}");
+            }
+        }
     }
 }

@@ -16,6 +16,8 @@ namespace BudgetManager.Controllers.Interfaces
         Task<OperationResult<IEnumerable<CuotaDto>>> ObtenerCuotasPorPresupuestoIdAsync(int presupuestoId);
         Task<OperationResult<decimal>> ObtenerSaldoRestanteAsync(int idPresupuesto);
         Task<OperationResult<bool>> ActualizarUnificadoAsync(UpdatePresupuestoDto dto);
+        Task<OperationResult<IEnumerable<PresupuestoDetalleDto>>> GetByClienteIdAsync(int clienteId);
+        Task<OperationResult<IEnumerable<CuotaPorVencerDto>>> GetCuotasPorVencerAsync(DateTime desde, DateTime hasta);
     }
 
     public interface IClienteController
@@ -28,6 +30,8 @@ namespace BudgetManager.Controllers.Interfaces
     {
         Task<OperationResult<bool>> RegistrarPagoAsync(CreatePagoDto dto);
         Task<OperationResult<IEnumerable<ReporteIngresoDto>>> GetReporteIngresosAsync(int mes, int anio);
+        Task<OperationResult<IEnumerable<IngresoMensualDto>>> GetIngresosPorMesAsync(DateTime desde, DateTime hasta);
+        Task<OperationResult<IEnumerable<PagoDto>>> GetByClienteIdAsync(int clienteId);
     }
 
     public interface IAnotacionController

@@ -46,6 +46,44 @@ namespace BudgetManager.Repositories.Implementations
                 $"Error al consultar pagos del mes {mes}/{anio}.", context);
         }
 
+        public async Task<IEnumerable<IngresoMensualDto>> GetIngresosPorMesAsync(DateTime desde, DateTime hasta, BudgetDbContext? context = null)
+        {
+            return await ExecuteAsync(async db =>
+                await db.Pagos
+                    .AsNoTracking()
+                    .Where(p => p.Activo && p.FechaPago >= desde && p.FechaPago <= hasta)
+                    .GroupBy(p => new { p.FechaPago.Year, p.FechaPago.Month })
+                    .Select(g => new IngresoMensualDto
+                    {
+                        Anio = g.Key.Year,
+                        Mes = g.Key.Month,
+                        Total = g.Sum(p => (decimal?)p.MontoPagado) ?? 0m
+                    })
+                    .OrderBy(g => g.Anio).ThenBy(g => g.Mes)
+                    .ToListAsync(),
+                $"Error al consultar ingresos por mes entre {desde:d} y {hasta:d}.", context);
+        }
+
+        public async Task<IEnumerable<PagoDto>> GetByClienteIdAsync(int clienteId, BudgetDbContext? context = null)
+        {
+            return await ExecuteAsync(async db =>
+                await db.Pagos
+                    .AsNoTracking()
+                    .Include(p => p.Presupuesto!)
+                    .Where(p => p.Activo && p.Presupuesto != null && p.Presupuesto.IdCliente == clienteId)
+                    .OrderByDescending(p => p.FechaPago)
+                    .Select(p => new PagoDto
+                    {
+                        Id = p.Id,
+                        IdPresupuesto = p.IdPresupuesto,
+                        MontoPagado = p.MontoPagado,
+                        FechaPago = p.FechaPago,
+                        Activo = p.Activo
+                    })
+                    .ToListAsync(),
+                $"Error al consultar pagos del cliente ID ({clienteId}).", context);
+        }
+
         public async Task<int> InsertAsync(Pago pago, BudgetDbContext? context = null)
             => await InsertInternalAsync(pago, context, "Error al registrar pago en la base de datos.");
 

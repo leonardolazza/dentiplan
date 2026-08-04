@@ -31,4 +31,14 @@ namespace BudgetManager.Models.DTOs
         public string Tratamiento { get; set; } = string.Empty;
         public decimal MontoPagado { get; set; }
     }
+
+    /// <summary>
+    /// Total de ingresos correspondiente a un mes/ano, para graficos de tendencia.
+    /// </summary>
+    public class IngresoMensualDto
+    {
+        public int Anio { get; set; }
+        public int Mes { get; set; }
+        public decimal Total { get; set; }
+    }
 }

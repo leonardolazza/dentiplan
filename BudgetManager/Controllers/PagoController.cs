@@ -84,5 +84,42 @@ namespace BudgetManager.Controllers
                 return OperationResult<IEnumerable<ReporteIngresoDto>>.Fail($"Error al generar el reporte de ingresos: {ex.Message}");
             }
         }
+
+        public async Task<OperationResult<IEnumerable<IngresoMensualDto>>> GetIngresosPorMesAsync(DateTime desde, DateTime hasta)
+        {
+            try
+            {
+                var serie = await _pagoService.GetIngresosPorMesAsync(desde, hasta);
+                return OperationResult<IEnumerable<IngresoMensualDto>>.Ok(serie);
+            }
+            catch (AppException appEx)
+            {
+                return OperationResult<IEnumerable<IngresoMensualDto>>.Fail(appEx.Message);
+            }
+            catch (Exception ex)
+            {
+                return OperationResult<IEnumerable<IngresoMensualDto>>.Fail($"Error al obtener ingresos por mes: {ex.Message}");
+            }
+        }
+
+        public async Task<OperationResult<IEnumerable<PagoDto>>> GetByClienteIdAsync(int clienteId)
+        {
+            try
+            {
+                if (clienteId <= 0)
+                    return OperationResult<IEnumerable<PagoDto>>.Fail("ID de cliente inválido.");
+
+                var pagos = await _pagoService.GetByClienteIdAsync(clienteId);
+                return OperationResult<IEnumerable<PagoDto>>.Ok(pagos);
+            }
+            catch (AppException appEx)
+            {
+                return OperationResult<IEnumerable<PagoDto>>.Fail(appEx.Message);
+            }
+            catch (Exception ex)
+            {
+                return OperationResult<IEnumerable<PagoDto>>.Fail($"Error al obtener pagos del cliente: {ex.Message}");
+            }
+        }
     }
 }

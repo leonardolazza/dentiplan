@@ -81,7 +81,9 @@ namespace BudgetManager.Tests
             public Task<int> InsertAsync(Presupuesto presupuesto, BudgetDbContext? context = null) => Task.FromResult(0);
             public Task<int> UpdateAsync(Presupuesto presupuesto, BudgetDbContext? context = null) => Task.FromResult(0);
             public Task<int> SoftDeleteAsync(int id, BudgetDbContext? context = null) => Task.FromResult(0);
-            public Task<int> SoftDeleteByClienteIdAsync(int clienteId, BudgetDbContext? context = null) => Task.FromResult(0);
+            public Task<int> SoftDeleteByClienteIdAsync(int id, BudgetDbContext? context = null) => Task.FromResult(0);
+            public Task<IEnumerable<PresupuestoDetalleDto>> GetByClienteIdAsync(int id, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<PresupuestoDetalleDto>());
+            public Task<IEnumerable<CuotaPorVencerDto>> GetCuotasPorVencerAsync(DateTime d, DateTime h, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<CuotaPorVencerDto>());
         }
 
         private sealed class CuotaRepoStub : ICuotaRepository
@@ -185,7 +187,9 @@ namespace BudgetManager.Tests
             public Task<int> InsertAsync(Presupuesto p, BudgetDbContext? context = null) => Task.FromResult(0);
             public Task<int> UpdateAsync(Presupuesto p, BudgetDbContext? context = null) => Task.FromResult(0);
             public Task<int> SoftDeleteAsync(int id, BudgetDbContext? context = null) => Task.FromResult(0);
-            public Task<int> SoftDeleteByClienteIdAsync(int clienteId, BudgetDbContext? context = null) => Task.FromResult(0);
+            public Task<int> SoftDeleteByClienteIdAsync(int id, BudgetDbContext? context = null) => Task.FromResult(0);
+            public Task<IEnumerable<PresupuestoDetalleDto>> GetByClienteIdAsync(int id, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<PresupuestoDetalleDto>());
+            public Task<IEnumerable<CuotaPorVencerDto>> GetCuotasPorVencerAsync(DateTime d, DateTime h, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<CuotaPorVencerDto>());
         }
 
         private sealed class PagoRepoStub : IPagoRepository
@@ -197,6 +201,8 @@ namespace BudgetManager.Tests
             public Task<PagedResult<Pago>> GetPagedAsync(int pageNumber, int pageSize, BudgetDbContext? context = null) => Task.FromResult(new PagedResult<Pago>(new List<Pago>(), 0, pageNumber, pageSize));
             public Task<decimal> GetTotalPagadoByPresupuestoIdAsync(int presupuestoId, BudgetDbContext? context = null) => Task.FromResult(_totalPagado);
             public Task<IEnumerable<Pago>> GetByMesAnioAsync(int mes, int anio, BudgetDbContext? context = null) => Task.FromResult(Enumerable.Empty<Pago>());
+            public Task<IEnumerable<IngresoMensualDto>> GetIngresosPorMesAsync(DateTime d, DateTime h, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<IngresoMensualDto>());
+            public Task<IEnumerable<PagoDto>> GetByClienteIdAsync(int id, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<PagoDto>());
             public Task<int> InsertAsync(Pago p, BudgetDbContext? context = null) => Task.FromResult(0);
             public Task<int> SoftDeleteAsync(int id, BudgetDbContext? context = null) => Task.FromResult(0);
             public Task<int> SoftDeleteByPresupuestoIdAsync(int presupuestoId, BudgetDbContext? context = null) => Task.FromResult(0);

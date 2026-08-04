@@ -1,7 +1,7 @@
 # CHECKPOINT — Gestor de Presupuestos
 
 > **Para retomar:** decile a Hermes **"leelo"** y este archivo lo pone al día.
-> Última actualización: 2026-08-03 · commit `6a48345` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
+> Última actualización: 2026-08-03 · commit `a34c4b0` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
 
 ---
 
@@ -46,6 +46,11 @@ Con `IUnitOfWork` / `UnitOfWorkFactory` para transacciones compartidas.
 <!-- AUTO:estado:start -->
 ```
 git log --oneline
+  a34c4b0 feature: pantalla de Reportes de Ingresos por mes
+  829be19 pdf: cuadro de seguimiento con 9 filas y firmas centradas
+  b3e8807 pdf: cero warnings de nullability y firma centrada en pág 2
+  af9608a pdf: cuadro de seguimiento de pagos en blanco (pág 2)
+  79b2dd6 pdf: elimina credito de autoría del pie de pagina
   6a48345 pdf: titulo PRESUPUESTO y mejor espaciado entre secciones
   59aa7d2 pdf: rediseno profesional con paginacion automatica y ajuste a paginas
   709df1a ui: botones de paginacion con flechas MDL2 y tooltip Anterior/Siguiente

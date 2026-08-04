@@ -120,5 +120,50 @@ namespace BudgetManager.Repositories.Implementations
         public async Task<int> SoftDeleteByClienteIdAsync(int clienteId, BudgetDbContext? context = null)
             => await SoftDeleteWhereInternalAsync(p => p.IdCliente == clienteId, context,
                 $"Error al desactivar presupuestos del cliente ID ({clienteId}).");
+
+        public async Task<IEnumerable<PresupuestoDetalleDto>> GetByClienteIdAsync(int clienteId, BudgetDbContext? context = null)
+        {
+            return await ExecuteAsync(async db =>
+                await db.Presupuestos
+                    .AsNoTracking()
+                    .Where(p => p.Activo && p.IdCliente == clienteId)
+                    .OrderByDescending(p => p.Id)
+                    .Select(p => new PresupuestoDetalleDto
+                    {
+                        Id = p.Id,
+                        IdCliente = p.IdCliente,
+                        Dni = p.Cliente!.Dni,
+                        Cliente = p.Cliente.Nombre,
+                        Contacto = p.Cliente.Contacto,
+                        Descripcion = p.Descripcion,
+                        MontoTotal = p.MontoTotal,
+                        TotalPagado = p.Pagos.Sum(pg => (decimal?)pg.MontoPagado) ?? 0m,
+                        MesAviso = p.MesAviso
+                    })
+                    .ToListAsync(), $"Error al consultar presupuestos del cliente ID ({clienteId}).", context);
+        }
+
+        public async Task<IEnumerable<CuotaPorVencerDto>> GetCuotasPorVencerAsync(DateTime desde, DateTime hasta, BudgetDbContext? context = null)
+        {
+            return await ExecuteAsync(async db =>
+                await db.Cuotas
+                    .AsNoTracking()
+                    .Include(c => c.Presupuesto!)
+                        .ThenInclude(pr => pr!.Cliente!)
+                    .Where(c => c.Activo && c.FechaLimite != null && c.FechaLimite >= desde && c.FechaLimite <= hasta)
+                    .OrderBy(c => c.FechaLimite)
+                    .Select(c => new CuotaPorVencerDto
+                    {
+                        Id = c.Id,
+                        IdPresupuesto = c.IdPresupuesto,
+                        IdCliente = c.Presupuesto!.IdCliente,
+                        NombreCliente = c.Presupuesto.Cliente!.Nombre,
+                        Concepto = c.Concepto,
+                        FechaLimite = c.FechaLimite,
+                        Monto = c.Monto,
+                        Modalidad = c.Modalidad
+                    })
+                    .ToListAsync(), $"Error al consultar cuotas por vencer entre {desde:d} y {hasta:d}.", context);
+        }
     }
 }

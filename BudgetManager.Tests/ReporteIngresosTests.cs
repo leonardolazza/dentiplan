@@ -84,6 +84,9 @@ namespace BudgetManager.Tests
             public Task<IEnumerable<Pago>> GetByMesAnioAsync(int mes, int anio, BudgetDbContext? context = null)
                 => Task.FromResult(_data.AsEnumerable());
 
+            public Task<IEnumerable<IngresoMensualDto>> GetIngresosPorMesAsync(DateTime d, DateTime h, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<IngresoMensualDto>());
+            public Task<IEnumerable<PagoDto>> GetByClienteIdAsync(int id, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<PagoDto>());
+
             public Task<Pago?> GetByIdAsync(int id, BudgetDbContext? context = null) => Task.FromResult<Pago?>(null);
             public Task<int> SoftDeleteByClienteIdAsync(int clienteId, BudgetDbContext? context = null) => Task.FromResult(0);
 
@@ -103,6 +106,8 @@ namespace BudgetManager.Tests
             public Task<IEnumerable<PresupuestoDetalleDto>> GetDetallesActiveAsync(BudgetDbContext? context = null) => Task.FromResult(Enumerable.Empty<PresupuestoDetalleDto>());
             public Task<PagedResult<PresupuestoDetalleDto>> GetDetallesPagedAsync(int p, int s, BudgetDbContext? context = null) => Task.FromResult(new PagedResult<PresupuestoDetalleDto>(new List<PresupuestoDetalleDto>(), 0, p, s));
             public Task<IEnumerable<PresupuestoDetalleDto>> GetAlertasMesActualAsync(int mes, BudgetDbContext? context = null) => Task.FromResult(Enumerable.Empty<PresupuestoDetalleDto>());
+            public Task<IEnumerable<PresupuestoDetalleDto>> GetByClienteIdAsync(int id, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<PresupuestoDetalleDto>());
+            public Task<IEnumerable<CuotaPorVencerDto>> GetCuotasPorVencerAsync(DateTime d, DateTime h, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<CuotaPorVencerDto>());
             public Task<int> InsertAsync(Presupuesto p, BudgetDbContext? context = null) => Task.FromResult(0);
             public Task<int> UpdateAsync(Presupuesto p, BudgetDbContext? context = null) => Task.FromResult(0);
             public Task<int> SoftDeleteAsync(int id, BudgetDbContext? context = null) => Task.FromResult(0);
@@ -147,6 +152,8 @@ namespace BudgetManager.Tests
             public Task<bool> RegistrarPagoAsync(CreatePagoDto dto) => Task.FromResult(true);
             public Task<IEnumerable<ReporteIngresoDto>> GetReporteIngresosAsync(int mes, int anio)
                 => Task.FromResult(_reporte);
+            public Task<IEnumerable<IngresoMensualDto>> GetIngresosPorMesAsync(DateTime d, DateTime h) => Task.FromResult(Enumerable.Empty<IngresoMensualDto>());
+            public Task<IEnumerable<PagoDto>> GetByClienteIdAsync(int id) => Task.FromResult(Enumerable.Empty<PagoDto>());
         }
 
         [Fact]

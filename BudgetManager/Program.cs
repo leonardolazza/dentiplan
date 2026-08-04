@@ -61,6 +61,7 @@ static class Program
         IPresupuestoService presupuestoService = new PresupuestoService(clienteRepository, presupuestoRepository, pagoRepository, cuotaRepository, uowFactory);
         IPagoService pagoService = new PagoService(pagoRepository, presupuestoRepository);
         IAnotacionService anotacionService = new AnotacionService(anotacionRepository, clienteRepository);
+        IBackupService backupService = new BackupService();
 
         // 3. Validadores FluentValidation para DTOs
         var createClienteValidator = new CreateClienteDtoValidator();
@@ -79,7 +80,7 @@ static class Program
 
         // 5. Presentación (WPF MainWindow)
         var app = new System.Windows.Application();
-        var mainWindow = new MainWindow(clienteController, presupuestoController, pagoController, anotacionController);
+        var mainWindow = new MainWindow(clienteController, presupuestoController, pagoController, anotacionController, backupService);
         app.Run(mainWindow);
     }    
 }

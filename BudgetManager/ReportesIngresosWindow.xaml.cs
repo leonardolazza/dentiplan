@@ -4,6 +4,9 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
 using BudgetManager.Controllers.Interfaces;
 using BudgetManager.Models.DTOs;
 
@@ -16,6 +19,7 @@ namespace BudgetManager
     public partial class ReportesIngresosWindow : Window
     {
         private readonly IPagoController _pagoController;
+        private readonly CultureInfo _culture = CultureInfo.GetCultureInfo("es-AR");
 
         public ReportesIngresosWindow(IPagoController pagoController)
         {
@@ -28,6 +32,9 @@ namespace BudgetManager
         {
             CargarCombos();
             _ = CargarReporteIngresosAsync();
+            if (graficoCanvas != null)
+                graficoCanvas.SizeChanged += (s, ev) => _ = DibujarGraficoAsync();
+            _ = DibujarGraficoAsync();
         }
 
         private void CargarCombos()
@@ -75,6 +82,107 @@ namespace BudgetManager
             decimal total = ingresos.Sum(i => i.MontoPagado);
             if (lblReporteTotal != null)
                 lblReporteTotal.Text = total.ToString("C2", CultureInfo.GetCultureInfo("es-AR"));
+        }
+
+        /// <summary>
+        /// Dibuja un grafico de barras (WPF nativo, sin librerias externas) con los ingresos
+        /// de los ultimos 12 meses, usando el endpoint GetIngresosPorMesAsync.
+        /// </summary>
+        private async Task DibujarGraficoAsync()
+        {
+            if (graficoCanvas == null || _pagoController == null) return;
+
+            double w = graficoCanvas.ActualWidth;
+            double h = graficoCanvas.ActualHeight;
+            if (w <= 0 || h <= 0) return;
+
+            var hoy = DateTime.Now;
+            var hasta = new DateTime(hoy.Year, hoy.Month, 1).AddMonths(1).AddDays(-1);
+            var desde = hasta.AddMonths(-11);
+
+            var result = await _pagoController.GetIngresosPorMesAsync(desde, hasta);
+            var datos = (result.Success && result.Data != null)
+                ? result.Data.ToList()
+                : new List<IngresoMensualDto>();
+
+            var porMes = datos.ToDictionary(d => (d.Anio, d.Mes), d => d.Total);
+            var meses = new List<(int anio, int mes, decimal total)>(12);
+            for (int i = 0; i < 12; i++)
+            {
+                var dt = desde.AddMonths(i);
+                porMes.TryGetValue((dt.Year, dt.Month), out decimal t);
+                meses.Add((dt.Year, dt.Month, t));
+            }
+
+            graficoCanvas.Children.Clear();
+
+            double padL = 10, padR = 10, padT = 12, padB = 22;
+            double areaW = w - padL - padR;
+            double areaH = h - padT - padB;
+            double baseY = padT + areaH;
+            double max = (double)meses.Max(m => m.total);
+            if (max <= 0) max = 1.0;
+
+            double gap = areaW / 12;
+            double barW = gap * 0.6;
+
+            // Linea base del eje
+            graficoCanvas.Children.Add(new Line
+            {
+                X1 = padL, Y1 = baseY, X2 = w - padR, Y2 = baseY,
+                Stroke = new SolidColorBrush(Color.FromRgb(71, 85, 105)), StrokeThickness = 1
+            });
+
+            for (int i = 0; i < 12; i++)
+            {
+                var m = meses[i];
+                double bh = (double)m.total / max * areaH;
+                double x = padL + i * gap + (gap - barW) / 2;
+                double y = baseY - bh;
+
+                if (bh > 0.5)
+                {
+                    graficoCanvas.Children.Add(new Rectangle
+                    {
+                        Width = barW,
+                        Height = bh,
+                        Fill = new SolidColorBrush(Color.FromRgb(13, 148, 136)),
+                        RadiusX = 3,
+                        RadiusY = 3,
+                        SnapsToDevicePixels = true
+                    });
+                    Canvas.SetLeft(graficoCanvas.Children[graficoCanvas.Children.Count - 1], x);
+                    Canvas.SetTop(graficoCanvas.Children[graficoCanvas.Children.Count - 1], y);
+                }
+
+                // Etiqueta del mes (abreviada, es-AR)
+                var tbMes = new TextBlock
+                {
+                    Text = _culture.DateTimeFormat.GetAbbreviatedMonthName(m.mes),
+                    Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184)),
+                    FontSize = 9
+                };
+                tbMes.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                Canvas.SetLeft(tbMes, x + barW / 2 - tbMes.DesiredSize.Width / 2);
+                Canvas.SetTop(tbMes, baseY + 4);
+                graficoCanvas.Children.Add(tbMes);
+
+                // Monto sobre la barra (si hay)
+                if (m.total > 0)
+                {
+                    var tbVal = new TextBlock
+                    {
+                        Text = m.total.ToString("C0", _culture),
+                        Foreground = new SolidColorBrush(Colors.White),
+                        FontSize = 9,
+                        FontWeight = FontWeights.SemiBold
+                    };
+                    tbVal.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    Canvas.SetLeft(tbVal, x + barW / 2 - tbVal.DesiredSize.Width / 2);
+                    Canvas.SetTop(tbVal, Math.Max(padT, y - 14));
+                    graficoCanvas.Children.Add(tbVal);
+                }
+            }
         }
     }
 }
