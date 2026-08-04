@@ -73,23 +73,23 @@ namespace BudgetManager
             if (txtPresMonto == null || txtPagoSenaMonto == null || txtPagoC1Monto == null || txtPagoC2Monto == null || txtPagoC3Monto == null) return;
 
             string text = txtPresMonto.Text?.Trim() ?? "";
-            if (decimal.TryParse(text.Replace(",", "."), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal total) && total > 0)
+            if (Helpers.DecimalExtensions.ParseMonto(text) is decimal total && total > 0)
             {
                 decimal sena = Math.Round(total * 0.40m, 2);
                 decimal cuota = Math.Round(total * 0.20m, 2);
                 decimal cuota3 = total - (sena + cuota + cuota);
 
-                txtPagoSenaMonto.Text = sena.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-                txtPagoC1Monto.Text = cuota.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-                txtPagoC2Monto.Text = cuota.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-                txtPagoC3Monto.Text = cuota3.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+                txtPagoSenaMonto.Text = Helpers.DecimalExtensions.FormatMonto(sena);
+                txtPagoC1Monto.Text = Helpers.DecimalExtensions.FormatMonto(cuota);
+                txtPagoC2Monto.Text = Helpers.DecimalExtensions.FormatMonto(cuota);
+                txtPagoC3Monto.Text = Helpers.DecimalExtensions.FormatMonto(cuota3);
             }
             else
             {
-                txtPagoSenaMonto.Text = "0.00";
-                txtPagoC1Monto.Text = "0.00";
-                txtPagoC2Monto.Text = "0.00";
-                txtPagoC3Monto.Text = "0.00";
+                txtPagoSenaMonto.Text = "0,00";
+                txtPagoC1Monto.Text = "0,00";
+                txtPagoC2Monto.Text = "0,00";
+                txtPagoC3Monto.Text = "0,00";
             }
         }
 
@@ -147,6 +147,19 @@ namespace BudgetManager
 
         private void DecimalTextBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
             => UiHelpers.HandleDecimalPreviewTextInput(sender, e);
+
+        // Formato de montos en cultura argentina: "500.000,00" (punto = miles, coma = decimales).
+        // La lógica vive en DecimalExtensions (testeable); aquí solo se usa.
+
+        /// <summary>
+        /// Al perder el foco, reformatea el TextBox de monto como "500.000,00".
+        /// </summary>
+        private void MontoTextBox_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (sender is not TextBox tb) return;
+            decimal v = Helpers.DecimalExtensions.ParseMonto(tb.Text);
+            tb.Text = Helpers.DecimalExtensions.FormatMonto(v);
+        }
 
         // ===================================================================
         //  IPresupuestoView / IEditorView — implementación (vista tonta)
@@ -228,7 +241,7 @@ namespace BudgetManager
             if (cmbPresEstado != null && cmbPresEstado.Items.Count > 0) cmbPresEstado.SelectedIndex = 0;
             if (txtPresValidezDias != null) txtPresValidezDias.Text = "15";
             txtPresDescripcion?.Clear();
-            if (txtPresMonto != null) txtPresMonto.Text = "0.00";
+            if (txtPresMonto != null) txtPresMonto.Text = "0,00";
             if (cmbPresMes != null && cmbPresMes.Items.Count > 0) cmbPresMes.SelectedIndex = DateTime.Now.Month - 1;
             InicializarFechasAlta();
         }
@@ -270,7 +283,7 @@ namespace BudgetManager
             string actual = campoMonto.Text?.Trim() ?? string.Empty;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             bool vacioOCero = string.IsNullOrEmpty(actual) ||
-                (decimal.TryParse(actual.Replace(",", "."), System.Globalization.NumberStyles.Any, inv, out decimal m) && m == 0m);
+                (Helpers.DecimalExtensions.ParseMonto(actual) == 0m);
             if (vacioOCero)
                 campoMonto.Text = tratamiento.ArancelVigente.ToString("0.##", inv);
         }
@@ -287,7 +300,7 @@ namespace BudgetManager
             string contacto = txtCliContacto?.Text?.Trim() ?? "";
             string dni = txtCliDni?.Text?.Trim() ?? "";
             string descripcion = txtPresDescripcion?.Text?.Trim() ?? "";
-            decimal.TryParse(txtPresMonto?.Text?.Replace(",", ".") ?? "0", System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal montoTotal);
+            decimal montoTotal = Helpers.DecimalExtensions.ParseMonto(txtPresMonto?.Text);
             int mesAviso = (cmbPresMes?.SelectedIndex ?? 0) + 1;
             string tratamiento = txtPresTratamiento?.Text?.Trim() ?? "";
             string doctor = txtPresDoctor?.Text?.Trim() ?? "";
@@ -306,7 +319,7 @@ namespace BudgetManager
             var cuotasDto = new List<CreateCuotaDto>();
             foreach (var item in cuotasAInsertar)
             {
-                decimal.TryParse(item.montoStr.Replace(",", "."), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal cMonto);
+                decimal cMonto = Helpers.DecimalExtensions.ParseMonto(item.montoStr);
                 cuotasDto.Add(new CreateCuotaDto
                 {
                     Concepto = string.IsNullOrEmpty(item.concepto) ? "" : item.concepto,
@@ -378,7 +391,7 @@ namespace BudgetManager
                     if (cmbEditEstado.SelectedIndex == -1 && cmbEditEstado.Items.Count > 0) cmbEditEstado.SelectedIndex = 0;
                 }
 
-                if (txtEditMonto != null) txtEditMonto.Text = p.MontoTotal.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+                if (txtEditMonto != null) txtEditMonto.Text = Helpers.DecimalExtensions.FormatMonto(p.MontoTotal);
 
                 if (cmbEditMes != null && cmbEditMes.Items != null)
                 {
@@ -400,28 +413,28 @@ namespace BudgetManager
                         {
                             if (txtEditPagoSenaConcepto != null) txtEditPagoSenaConcepto.Text = cuota.Concepto ?? "";
                             if (dpEditPagoSenaFecha != null) dpEditPagoSenaFecha.SelectedDate = cuota.FechaLimite;
-                            if (txtEditPagoSenaMonto != null) txtEditPagoSenaMonto.Text = cuota.Monto.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+                            if (txtEditPagoSenaMonto != null) txtEditPagoSenaMonto.Text = Helpers.DecimalExtensions.FormatMonto(cuota.Monto);
                             UiHelpers.SetComboBoxSelectedText(cmbEditPagoSenaModalidad, cuota.Modalidad);
                         }
                         else if (idx == 1)
                         {
                             if (txtEditPagoC1Concepto != null) txtEditPagoC1Concepto.Text = cuota.Concepto ?? "";
                             if (dpEditPagoC1Fecha != null) dpEditPagoC1Fecha.SelectedDate = cuota.FechaLimite;
-                            if (txtEditPagoC1Monto != null) txtEditPagoC1Monto.Text = cuota.Monto.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+                            if (txtEditPagoC1Monto != null) txtEditPagoC1Monto.Text = Helpers.DecimalExtensions.FormatMonto(cuota.Monto);
                             UiHelpers.SetComboBoxSelectedText(cmbEditPagoC1Modalidad, cuota.Modalidad);
                         }
                         else if (idx == 2)
                         {
                             if (txtEditPagoC2Concepto != null) txtEditPagoC2Concepto.Text = cuota.Concepto ?? "";
                             if (dpEditPagoC2Fecha != null) dpEditPagoC2Fecha.SelectedDate = cuota.FechaLimite;
-                            if (txtEditPagoC2Monto != null) txtEditPagoC2Monto.Text = cuota.Monto.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+                            if (txtEditPagoC2Monto != null) txtEditPagoC2Monto.Text = Helpers.DecimalExtensions.FormatMonto(cuota.Monto);
                             UiHelpers.SetComboBoxSelectedText(cmbEditPagoC2Modalidad, cuota.Modalidad);
                         }
                         else if (idx == 3)
                         {
                             if (txtEditPagoC3Concepto != null) txtEditPagoC3Concepto.Text = cuota.Concepto ?? "";
                             if (dpEditPagoC3Fecha != null) dpEditPagoC3Fecha.SelectedDate = cuota.FechaLimite;
-                            if (txtEditPagoC3Monto != null) txtEditPagoC3Monto.Text = cuota.Monto.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+                            if (txtEditPagoC3Monto != null) txtEditPagoC3Monto.Text = Helpers.DecimalExtensions.FormatMonto(cuota.Monto);
                             UiHelpers.SetComboBoxSelectedText(cmbEditPagoC3Modalidad, cuota.Modalidad);
                         }
                         idx++;
@@ -429,7 +442,7 @@ namespace BudgetManager
                 }
 
                 if (lblEditSaldoPendiente != null) lblEditSaldoPendiente.Text = $"Saldo Pendiente: {saldoRestante.ToString("C2")}";
-                if (txtEditPagoMonto != null) txtEditPagoMonto.Text = "0.00";
+                if (txtEditPagoMonto != null) txtEditPagoMonto.Text = "0,00";
 
                 MostrarTab(1);
             }
@@ -443,22 +456,22 @@ namespace BudgetManager
         {
             if (txtEditPagoSenaConcepto != null) txtEditPagoSenaConcepto.Text = "Pago Inicial / Seña";
             if (dpEditPagoSenaFecha != null) dpEditPagoSenaFecha.SelectedDate = null;
-            if (txtEditPagoSenaMonto != null) txtEditPagoSenaMonto.Text = "0.00";
+            if (txtEditPagoSenaMonto != null) txtEditPagoSenaMonto.Text = "0,00";
             if (cmbEditPagoSenaModalidad != null && cmbEditPagoSenaModalidad.Items.Count > 0) cmbEditPagoSenaModalidad.SelectedIndex = 0;
 
             if (txtEditPagoC1Concepto != null) txtEditPagoC1Concepto.Text = "Cuota 1 (Mes 1)";
             if (dpEditPagoC1Fecha != null) dpEditPagoC1Fecha.SelectedDate = null;
-            if (txtEditPagoC1Monto != null) txtEditPagoC1Monto.Text = "0.00";
+            if (txtEditPagoC1Monto != null) txtEditPagoC1Monto.Text = "0,00";
             if (cmbEditPagoC1Modalidad != null && cmbEditPagoC1Modalidad.Items.Count > 0) cmbEditPagoC1Modalidad.SelectedIndex = 0;
 
             if (txtEditPagoC2Concepto != null) txtEditPagoC2Concepto.Text = "Cuota 2 (Mes 2)";
             if (dpEditPagoC2Fecha != null) dpEditPagoC2Fecha.SelectedDate = null;
-            if (txtEditPagoC2Monto != null) txtEditPagoC2Monto.Text = "0.00";
+            if (txtEditPagoC2Monto != null) txtEditPagoC2Monto.Text = "0,00";
             if (cmbEditPagoC2Modalidad != null && cmbEditPagoC2Modalidad.Items.Count > 0) cmbEditPagoC2Modalidad.SelectedIndex = 0;
 
             if (txtEditPagoC3Concepto != null) txtEditPagoC3Concepto.Text = "Cuota 3 (Mes 3)";
             if (dpEditPagoC3Fecha != null) dpEditPagoC3Fecha.SelectedDate = null;
-            if (txtEditPagoC3Monto != null) txtEditPagoC3Monto.Text = "0.00";
+            if (txtEditPagoC3Monto != null) txtEditPagoC3Monto.Text = "0,00";
             if (cmbEditPagoC3Modalidad != null && cmbEditPagoC3Modalidad.Items.Count > 0) cmbEditPagoC3Modalidad.SelectedIndex = 0;
         }
 
@@ -499,14 +512,14 @@ namespace BudgetManager
             if (cmbEditEstado != null && cmbEditEstado.Items.Count > 0) cmbEditEstado.SelectedIndex = 0;
             if (txtEditValidezDias != null) txtEditValidezDias.Text = "15";
 
-            if (txtEditMonto != null) txtEditMonto.Text = "0.00";
+            if (txtEditMonto != null) txtEditMonto.Text = "0,00";
             if (cmbEditMes != null && cmbEditMes.Items.Count > 0) cmbEditMes.SelectedIndex = DateTime.Now.Month - 1;
             if (txtEditDescripcion != null) txtEditDescripcion.Clear();
 
             LimpiarCamposCuotas();
 
-            if (lblEditSaldoPendiente != null) lblEditSaldoPendiente.Text = "Saldo Pendiente: $0.00";
-            if (txtEditPagoMonto != null) txtEditPagoMonto.Text = "0.00";
+            if (lblEditSaldoPendiente != null) lblEditSaldoPendiente.Text = "Saldo Pendiente: $0,00";
+            if (txtEditPagoMonto != null) txtEditPagoMonto.Text = "0,00";
             if (lstEditAnotaciones != null) lstEditAnotaciones.Items.Clear();
             if (txtEditNuevaAnotacion != null) txtEditNuevaAnotacion.Clear();
 
@@ -515,7 +528,7 @@ namespace BudgetManager
 
         public void LimpiarMontoPago()
         {
-            if (txtEditPagoMonto != null) txtEditPagoMonto.Text = "0.00";
+            if (txtEditPagoMonto != null) txtEditPagoMonto.Text = "0,00";
         }
 
         public UpdatePresupuestoDto LeerDatosEdicion()
@@ -524,7 +537,7 @@ namespace BudgetManager
 
             string nuevoDni = txtEditDni?.Text?.Trim() ?? "";
             string descripcion = txtEditDescripcion?.Text?.Trim() ?? "";
-            decimal.TryParse(txtEditMonto?.Text?.Replace(",", ".") ?? "0", System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal monto);
+            decimal monto = Helpers.DecimalExtensions.ParseMonto(txtEditMonto?.Text);
             int mesAviso = (cmbEditMes?.SelectedIndex ?? 0) + 1;
             bool dniModificado = (nuevoDni != _originalEditDni);
             string tratamiento = txtEditTratamiento?.Text?.Trim() ?? "";
@@ -544,7 +557,7 @@ namespace BudgetManager
             var cuotasDto = new List<CreateCuotaDto>();
             foreach (var item in cuotasAInsertar)
             {
-                decimal.TryParse(item.montoStr.Replace(",", "."), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal cMonto);
+                decimal cMonto = Helpers.DecimalExtensions.ParseMonto(item.montoStr);
                 cuotasDto.Add(new CreateCuotaDto
                 {
                     Concepto = string.IsNullOrEmpty(item.concepto) ? "" : item.concepto,
@@ -578,7 +591,7 @@ namespace BudgetManager
         {
             get
             {
-                decimal.TryParse(txtEditPagoMonto?.Text?.Replace(",", ".") ?? "0", System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal m);
+                decimal m = Helpers.DecimalExtensions.ParseMonto(txtEditPagoMonto?.Text);
                 return m;
             }
         }

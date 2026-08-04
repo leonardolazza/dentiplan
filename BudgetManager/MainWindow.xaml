@@ -362,7 +362,7 @@
 
                                         <TextBlock Text="Monto Total ($):" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
                                         <!-- Utilizando TextBox con filtrado numérico para compatibilidad robusta en WPF -->
-                                        <TextBox x:Name="txtPresMonto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" TextChanged="TxtPresMonto_TextChanged" Margin="0,0,0,10"/>
+                                        <TextBox x:Name="txtPresMonto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" TextChanged="TxtPresMonto_TextChanged" LostFocus="MontoTextBox_LostFocus" Margin="0,0,0,10"/>
 
                                         <TextBlock Text="Mes de Aviso de Cobro:" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
                                         <ComboBox x:Name="cmbPresMes" Margin="0,0,0,12"/>
@@ -394,7 +394,7 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Margin="2,0">
                                                 <TextBlock Text="Monto ($):" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
-                                                <TextBox x:Name="txtPagoSenaMonto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" Height="26" FontSize="11"/>
+                                                <TextBox x:Name="txtPagoSenaMonto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="26" FontSize="11"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Margin="4,0,0,0">
                                                 <TextBlock Text="Modalidad:" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
@@ -420,7 +420,7 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Margin="2,0">
                                                 <TextBlock Text="Monto ($):" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
-                                                <TextBox x:Name="txtPagoC1Monto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" Height="26" FontSize="11"/>
+                                                <TextBox x:Name="txtPagoC1Monto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="26" FontSize="11"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Margin="4,0,0,0">
                                                 <TextBlock Text="Modalidad:" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
@@ -446,7 +446,7 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Margin="2,0">
                                                 <TextBlock Text="Monto ($):" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
-                                                <TextBox x:Name="txtPagoC2Monto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" Height="26" FontSize="11"/>
+                                                <TextBox x:Name="txtPagoC2Monto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="26" FontSize="11"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Margin="4,0,0,0">
                                                 <TextBlock Text="Modalidad:" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
@@ -472,7 +472,7 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Margin="2,0">
                                                 <TextBlock Text="Monto ($):" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
-                                                <TextBox x:Name="txtPagoC3Monto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" Height="26" FontSize="11"/>
+                                                <TextBox x:Name="txtPagoC3Monto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="26" FontSize="11"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Margin="4,0,0,0">
                                                 <TextBlock Text="Modalidad:" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
@@ -558,7 +558,7 @@
                                         </Grid>
 
                                         <TextBlock Text="Monto Total ($):" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
-                                        <TextBox x:Name="txtEditMonto" PreviewTextInput="DecimalTextBox_PreviewTextInput" Margin="0,0,0,10"/>
+                                        <TextBox x:Name="txtEditMonto" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Margin="0,0,0,10"/>
 
                                         <TextBlock Text="Mes de Aviso:" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
                                         <ComboBox x:Name="cmbEditMes" Margin="0,0,0,10"/>
@@ -579,7 +579,7 @@
                                                 <ColumnDefinition Width="90"/>
                                             </Grid.ColumnDefinitions>
                                             <TextBox x:Name="txtEditPagoSenaConcepto" Height="24" FontSize="10"/>
-                                            <TextBox Grid.Column="1" x:Name="txtEditPagoSenaMonto" PreviewTextInput="DecimalTextBox_PreviewTextInput" Height="24" FontSize="10" Margin="2,0"/>
+                                            <TextBox Grid.Column="1" x:Name="txtEditPagoSenaMonto" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="24" FontSize="10" Margin="2,0"/>
                                             <ComboBox Grid.Column="2" x:Name="cmbEditPagoSenaModalidad" Height="24" FontSize="10">
                                                 <ComboBoxItem Content="Efectivo"/>
                                                 <ComboBoxItem Content="Transferencia"/>
@@ -596,7 +596,7 @@
                                                 <ColumnDefinition Width="90"/>
                                             </Grid.ColumnDefinitions>
                                             <TextBox x:Name="txtEditPagoC1Concepto" Height="24" FontSize="10"/>
-                                            <TextBox Grid.Column="1" x:Name="txtEditPagoC1Monto" PreviewTextInput="DecimalTextBox_PreviewTextInput" Height="24" FontSize="10" Margin="2,0"/>
+                                            <TextBox Grid.Column="1" x:Name="txtEditPagoC1Monto" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="24" FontSize="10" Margin="2,0"/>
                                             <ComboBox Grid.Column="2" x:Name="cmbEditPagoC1Modalidad" Height="24" FontSize="10">
                                                 <ComboBoxItem Content="Efectivo"/>
                                                 <ComboBoxItem Content="Transferencia"/>
@@ -613,7 +613,7 @@
                                                 <ColumnDefinition Width="90"/>
                                             </Grid.ColumnDefinitions>
                                             <TextBox x:Name="txtEditPagoC2Concepto" Height="24" FontSize="10"/>
-                                            <TextBox Grid.Column="1" x:Name="txtEditPagoC2Monto" PreviewTextInput="DecimalTextBox_PreviewTextInput" Height="24" FontSize="10" Margin="2,0"/>
+                                            <TextBox Grid.Column="1" x:Name="txtEditPagoC2Monto" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="24" FontSize="10" Margin="2,0"/>
                                             <ComboBox Grid.Column="2" x:Name="cmbEditPagoC2Modalidad" Height="24" FontSize="10">
                                                 <ComboBoxItem Content="Efectivo"/>
                                                 <ComboBoxItem Content="Transferencia"/>
@@ -630,7 +630,7 @@
                                                 <ColumnDefinition Width="90"/>
                                             </Grid.ColumnDefinitions>
                                             <TextBox x:Name="txtEditPagoC3Concepto" Height="24" FontSize="10"/>
-                                            <TextBox Grid.Column="1" x:Name="txtEditPagoC3Monto" PreviewTextInput="DecimalTextBox_PreviewTextInput" Height="24" FontSize="10" Margin="2,0"/>
+                                            <TextBox Grid.Column="1" x:Name="txtEditPagoC3Monto" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="24" FontSize="10" Margin="2,0"/>
                                             <ComboBox Grid.Column="2" x:Name="cmbEditPagoC3Modalidad" Height="24" FontSize="10">
                                                 <ComboBoxItem Content="Efectivo"/>
                                                 <ComboBoxItem Content="Transferencia"/>
@@ -650,7 +650,7 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBox x:Name="txtEditPagoMonto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" Margin="0,0,8,0"/>
+                                            <TextBox x:Name="txtEditPagoMonto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Margin="0,0,8,0"/>
                                             <Button Grid.Column="1" Style="{StaticResource BtnTeal}" Click="BtnEditRegistrarPago_Click">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE1D1;"/>
