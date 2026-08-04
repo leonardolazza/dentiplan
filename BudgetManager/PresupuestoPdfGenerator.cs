@@ -280,7 +280,8 @@ namespace BudgetManager
                     string monto = c != null && c.Monto > 0 ? c.Monto.ToString("C2", _culture) : "—";
                     string modalidad = c?.Modalidad ?? "—";
 
-                    DrawTableRow(new[] { concepto, fecha, monto, modalidad }, colW, rowH);
+                    DrawTableRow(new[] { concepto, fecha, monto, modalidad }, colW, rowH,
+                        new[] { XStringFormats.CenterLeft, XStringFormats.Center, XStringFormats.CenterRight, XStringFormats.CenterLeft });
                     _y += rowH;
                 }
 
@@ -295,7 +296,7 @@ namespace BudgetManager
                 double totalValW = colW[2] + colW[3];
                 _gfx.DrawRectangle(_brushTeal, new XRect(x, _y, totalValW, rowH));
                 _gfx.DrawString(montoTotal.ToString("C2", _culture), FontTotal, XBrushes.White,
-                    new XRect(x, _y, totalValW, rowH), XStringFormats.Center);
+                    new XRect(x, _y, totalValW, rowH), XStringFormats.CenterRight);
                 _y += rowH + 16;
             }
 
@@ -360,14 +361,17 @@ namespace BudgetManager
                 }
             }
 
-            private void DrawTableRow(string[] values, double[] colW, double h)
+            private void DrawTableRow(string[] values, double[] colW, double h, XStringFormat[]? aligns = null)
             {
                 double x = _margin;
                 for (int i = 0; i < values.Length; i++)
                 {
                     var rect = new XRect(x, _y, colW[i], h);
                     _gfx!.DrawRectangle(_penBorder, rect);
-                    _gfx.DrawString(values[i] ?? "", FontTableBody, _brushBlack, rect, XStringFormats.Center);
+                    var fmt = (aligns != null && i < aligns.Length && aligns[i] != null)
+                        ? aligns[i]!
+                        : XStringFormats.Center;
+                    _gfx.DrawString(values[i] ?? "", FontTableBody, _brushBlack, rect, fmt);
                     x += colW[i];
                 }
             }
