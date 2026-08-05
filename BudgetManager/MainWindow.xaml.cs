@@ -60,6 +60,18 @@ namespace BudgetManager
 
             InitializeComponent();
 
+            // Mostrar la versión del ensamblado en el encabezado (ej. "v1.0.0").
+            try
+            {
+                var version = System.Reflection.Assembly.GetExecutingAssembly()
+                    .GetName().Version;
+                if (version != null)
+                    txtVersion.Text = $"v{version.Major}.{version.Minor}.{version.Build}";
+            }
+            catch
+            {
+                // Si no se puede leer la versión, se deja el texto vacío.
+            }
             this.Loaded += MainWindow_Loaded;
             this.Closing += MainWindow_Closing;
         }
