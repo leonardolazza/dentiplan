@@ -34,16 +34,35 @@ static class Program
         // para que el autocompletado y la sugerencia de monto usen los precios vigentes.
         CatalogoTratamientos.CargarOverrides();
         // Inicializar Entity Framework Core (aplica migraciones pendientes)
+        // y verificar conectividad con la base de datos antes de mostrar la interfaz.
         try
         {
             using (var context = new BudgetDbContext())
             {
+                if (!context.Database.CanConnect())
+                {
+                    System.Windows.MessageBox.Show(
+                        "No se pudo conectar con la base de datos (SQL Server Express).\n\n" +
+                        "Verifique que el servicio SQL Server (.\\)SQLEXPRESS esté iniciado y que la base de datos 'BudgetManagerDb' exista.\n\n" +
+                        "La aplicación se cerrará.",
+                        "Error de conexión a la base de datos",
+                        System.Windows.MessageBoxButton.OK,
+                        System.Windows.MessageBoxImage.Error);
+                    return;
+                }
+
                 context.Database.Migrate();
             }
         }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show($"Advertencia al verificar la base de datos: {ex.Message}", "Aviso de Base de Datos", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+            System.Windows.MessageBox.Show(
+                $"No se pudo inicializar la base de datos: {ex.Message}\n\n" +
+                "Verifique que SQL Server Express esté disponible. La aplicación se cerrará.",
+                "Error de base de datos",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Error);
+            return;
         }
 
         // 1. Repositorios

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
@@ -7,9 +8,13 @@ namespace BudgetManager.GlobalExceptionHandler
 {
     /// <summary>
     /// Capturador global centralizado de excepciones no manejadas para la aplicación WPF.
+    /// Además de informar al usuario vía MessageBox, registra cada excepción en un archivo
+    /// de log (logs/error.log junto al ejecutable) para facilitar el diagnóstico en producción.
     /// </summary>
     public static class GlobalExceptionHandler
     {
+        private static readonly object _logLock = new();
+
         /// <summary>
         /// Registra los escuchadores globales de excepciones en la aplicación.
         /// </summary>
@@ -50,11 +55,48 @@ namespace BudgetManager.GlobalExceptionHandler
 
         private static void ManejarExcepcionGlobal(Exception ex, string origen)
         {
-            string mensaje = ex is BudgetManager.Exceptions.AppException appEx 
-                ? appEx.Message 
+            string mensaje = ex is BudgetManager.Exceptions.AppException appEx
+                ? appEx.Message
                 : $"Ocurrió una excepción no controlada [{origen}]: {ex.Message}";
 
+            RegistrarLog(ex, origen);
             MessageBox.Show(mensaje, "Aviso de Error Centralizado", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        /// <summary>
+        /// Registra la excepción en logs/error.log (junto al ejecutable), con fecha, origen y stack.
+        /// No lanza nunca: si no puede escribir el log, se ignora para no empeorar el fallo.
+        /// </summary>
+        private static void RegistrarLog(Exception ex, string origen)
+        {
+            try
+            {
+                var baseDir = AppContext.BaseDirectory;
+                var logDir = Path.Combine(baseDir, "logs");
+                Directory.CreateDirectory(logDir);
+                var logPath = Path.Combine(logDir, "error.log");
+
+                var sb = new System.Text.StringBuilder();
+                sb.AppendLine("========================================");
+                sb.AppendLine($"Fecha     : {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+                sb.AppendLine($"Origen    : {origen}");
+                sb.AppendLine($"Tipo      : {ex.GetType().FullName}");
+                sb.AppendLine($"Mensaje   : {ex.Message}");
+                if (ex.InnerException != null)
+                    sb.AppendLine($"Interna   : {ex.InnerException.GetType().FullName}: {ex.InnerException.Message}");
+                sb.AppendLine("Stack:");
+                sb.AppendLine(ex.StackTrace);
+                sb.AppendLine();
+
+                lock (_logLock)
+                {
+                    File.AppendAllText(logPath, sb.ToString());
+                }
+            }
+            catch
+            {
+                // No debe enmascarar el error original.
+            }
         }
     }
 }

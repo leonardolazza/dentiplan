@@ -38,6 +38,25 @@ namespace BudgetManager.Services.Implementations
         {
             try
             {
+                // 1) Verificar que SQL Server responde antes de intentar el volcado.
+                using (var ctx = new BudgetDbContext())
+                {
+                    if (!await ctx.Database.CanConnectAsync())
+                    {
+                        return OperationResult<bool>.Fail(
+                            "No se pudo conectar con SQL Server. Verifique que el servicio " +
+                            "SQL Server Express esté iniciado y que la base de datos exista.");
+                    }
+                }
+
+                // 2) Verificar que sqlcmd.exe esté disponible en el sistema.
+                if (!SqlcmdDisponible())
+                {
+                    return OperationResult<bool>.Fail(
+                        "No se encontró 'sqlcmd.exe' en el sistema. Instale las herramientas de " +
+                        "línea de comandos de SQL Server (sqlcmd) para poder generar el backup.");
+                }
+
                 var (server, database, bakPath) = BuildBackupTarget();
                 var safeBak = bakPath.Replace("'", "''");
                 var sql = $"BACKUP DATABASE [{database}] TO DISK='{safeBak}' WITH INIT, STATS=10";
@@ -166,6 +185,35 @@ namespace BudgetManager.Services.Implementations
             var end = cs.IndexOf(';', start);
             var value = end < 0 ? cs.Substring(start) : cs.Substring(start, end - start);
             return value.Trim().Trim('"', '\'');
+        }
+
+        /// <summary>
+        /// Indica si sqlcmd.exe esta disponible en el PATH del sistema. No lanza: cualquier
+        /// fallo se trata como "no disponible".
+        /// </summary>
+        private static bool SqlcmdDisponible()
+        {
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "cmd.exe",
+                    Arguments = "/c where sqlcmd.exe",
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                using var proc = Process.Start(psi);
+                if (proc == null) return false;
+                var salida = proc.StandardOutput.ReadToEnd();
+                proc.WaitForExit();
+                return proc.ExitCode == 0 && !string.IsNullOrWhiteSpace(salida);
+            }
+            catch
+            {
+                return false;
+            }
         }
     }
 }
