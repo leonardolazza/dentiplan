@@ -1,0 +1,43 @@
+using System;
+using System.IO;
+
+namespace BudgetManager
+{
+    /// <summary>
+    /// Rutas de la aplicacion resueltas de forma relativa al directorio del ensamblado
+    /// (AppContext.BaseDirectory), de modo que la aplicacion sea portable y no dependa
+    /// de rutas absolutas ni de la estructura de carpetas del proyecto en desarrollo.
+    /// Todas las carpetas y archivos se calculan a partir de BaseDir.
+    /// </summary>
+    public static class AppPaths
+    {
+        /// <summary>Directorio del ejecutable (donde reside el .exe / ensamblado).</summary>
+        public static string BaseDir => AppContext.BaseDirectory;
+
+        public static string BackupsDir => Path.Combine(BaseDir, "Backups");
+        public static string LogsDir => Path.Combine(BaseDir, "logs");
+        public static string ErrorLogPath => Path.Combine(LogsDir, "error.log");
+
+        public static string ArancelesJson => Path.Combine(BaseDir, "aranceles.json");
+        public static string AppSettingsPath => Path.Combine(BaseDir, "appsettings.json");
+
+        public static string ImagenesDir => Path.Combine(BaseDir, "imagenes");
+        public static string LogoPdfPath => Path.Combine(ImagenesDir, "logo_nuevo_sin_fondo.png");
+
+        /// <summary>
+        /// Crea las carpetas de trabajo si no existen (Backups y logs). No lanza si falla.
+        /// </summary>
+        public static void EnsureDirectories()
+        {
+            try
+            {
+                Directory.CreateDirectory(BackupsDir);
+                Directory.CreateDirectory(LogsDir);
+            }
+            catch
+            {
+                // Si no se puede crear, los usos individuales manejan la ausencia.
+            }
+        }
+    }
+}

@@ -28,7 +28,7 @@ namespace BudgetManager.Services.Implementations
             var server = Extraer(cs, "Server=") ?? FallbackServer;
             var database = Extraer(cs, "Database=") ?? FallbackDatabase;
 
-            var dir = Path.Combine(AppContext.BaseDirectory, "Backups");
+            var dir = AppPaths.BackupsDir;
             Directory.CreateDirectory(dir);
             var bak = Path.Combine(dir, $"{database}_{DateTime.Now:yyyyMMdd_HHmm}.bak");
             return (server, database, bak);

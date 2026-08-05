@@ -36,8 +36,7 @@ namespace BudgetManager.Models.Data
             try
             {
                 // appsettings.json vive junto al ejecutable (copia en build por el csproj).
-                var baseDir = AppContext.BaseDirectory;
-                var path = Path.Combine(baseDir, "appsettings.json");
+                var path = AppPaths.AppSettingsPath;
                 if (!File.Exists(path))
                     return null;
 

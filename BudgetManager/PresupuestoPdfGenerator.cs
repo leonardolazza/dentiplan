@@ -563,14 +563,15 @@ namespace BudgetManager
 
         private static string BuscarLogoPath()
         {
-            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            string path1 = Path.Combine(baseDir, "imagenes", "logo_nuevo_sin_fondo.png");
-            if (File.Exists(path1)) return path1;
-            string path2 = Path.Combine(baseDir, "..", "..", "..", "imagenes", "logo_nuevo_sin_fondo.png");
-            if (File.Exists(path2)) return path2;
-            string path3 = @"c:\Users\Leo\Desktop\gestor de presupuestos\imagenes\logo_nuevo_sin_fondo.png";
-            if (File.Exists(path3)) return path3;
-            return "logo_nuevo_sin_fondo.png";
+            // Ruta relativa al directorio del ejecutable (carpeta imagenes/ copiada al output).
+            var path = AppPaths.LogoPdfPath;
+            if (File.Exists(path)) return path;
+
+            // Fallback: buscar en la raiz del proyecto solo durante desarrollo.
+            var devPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "imagenes", "logo_nuevo_sin_fondo.png");
+            if (File.Exists(devPath)) return devPath;
+
+            return path;
         }
     }
 }

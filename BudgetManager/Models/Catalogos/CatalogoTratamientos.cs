@@ -288,7 +288,7 @@ namespace BudgetManager.Models.Catalogos
 
         /// <summary>Ruta por defecto del archivo de overrides (junto al ejecutable).</summary>
         public static string RutaOverrides =>
-            Path.Combine(AppContext.BaseDirectory, "aranceles.json");
+            AppPaths.ArancelesJson;
 
         /// <summary>
         /// Carga los overrides desde aranceles.json. Si el archivo no existe o falla el parseo,

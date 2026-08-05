@@ -72,9 +72,9 @@ namespace BudgetManager.GlobalExceptionHandler
             try
             {
                 var baseDir = AppContext.BaseDirectory;
-                var logDir = Path.Combine(baseDir, "logs");
+                var logDir = AppPaths.LogsDir;
                 Directory.CreateDirectory(logDir);
-                var logPath = Path.Combine(logDir, "error.log");
+                var logPath = AppPaths.ErrorLogPath;
 
                 var sb = new System.Text.StringBuilder();
                 sb.AppendLine("========================================");
