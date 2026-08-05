@@ -44,8 +44,6 @@ namespace BudgetManager.Tests
             => Task.FromResult(ResultadoActualizar);
         public Task<OperationResult<IEnumerable<PresupuestoDetalleDto>>> GetByClienteIdAsync(int clienteId)
             => Task.FromResult(OperationResult<IEnumerable<PresupuestoDetalleDto>>.Ok(new List<PresupuestoDetalleDto>()));
-        public Task<OperationResult<IEnumerable<CuotaPorVencerDto>>> GetCuotasPorVencerAsync(DateTime desde, DateTime hasta)
-            => Task.FromResult(OperationResult<IEnumerable<CuotaPorVencerDto>>.Ok(new List<CuotaPorVencerDto>()));
     }
 
     internal class StubClienteController : IClienteController
@@ -94,7 +92,7 @@ namespace BudgetManager.Tests
         public CreatePresupuestoUnificadoDto DatoAltaDevuelto = new CreatePresupuestoUnificadoDto();
 
         public void MostrarListado(PagedResult<PresupuestoDetalleDto> paged) => UltimoListado = paged;
-        public void MostrarAlertasCuotas(IEnumerable<CuotaPorVencerDto> cuotas) => AlertasMostradas++;
+        public void MostrarAlertas(IEnumerable<PresupuestoDetalleDto> alertas, bool a) => AlertasMostradas++;
         public void LimpiarAlta() => VecesLimpiarAlta++;
         public void InicializarFechasAlta() { }
         public void CargarMesesAlta() { }

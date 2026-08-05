@@ -142,28 +142,5 @@ namespace BudgetManager.Repositories.Implementations
                     })
                     .ToListAsync(), $"Error al consultar presupuestos del cliente ID ({clienteId}).", context);
         }
-
-        public async Task<IEnumerable<CuotaPorVencerDto>> GetCuotasPorVencerAsync(DateTime desde, DateTime hasta, BudgetDbContext? context = null)
-        {
-            return await ExecuteAsync(async db =>
-                await db.Cuotas
-                    .AsNoTracking()
-                    .Include(c => c.Presupuesto!)
-                        .ThenInclude(pr => pr!.Cliente!)
-                    .Where(c => c.Activo && c.FechaLimite != null && c.FechaLimite >= desde && c.FechaLimite <= hasta)
-                    .OrderBy(c => c.FechaLimite)
-                    .Select(c => new CuotaPorVencerDto
-                    {
-                        Id = c.Id,
-                        IdPresupuesto = c.IdPresupuesto,
-                        IdCliente = c.Presupuesto!.IdCliente,
-                        NombreCliente = c.Presupuesto.Cliente!.Nombre,
-                        Concepto = c.Concepto,
-                        FechaLimite = c.FechaLimite,
-                        Monto = c.Monto,
-                        Modalidad = c.Modalidad
-                    })
-                    .ToListAsync(), $"Error al consultar cuotas por vencer entre {desde:d} y {hasta:d}.", context);
-        }
     }
 }

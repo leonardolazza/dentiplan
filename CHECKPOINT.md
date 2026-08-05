@@ -1,7 +1,7 @@
 # CHECKPOINT — Gestor de Presupuestos
 
 > **Para retomar:** decile a Hermes **"leelo"** y este archivo lo pone al día.
-> Última actualización: 2026-08-03 · commit `a34c4b0` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
+> Última actualización: 2026-08-04 · commit `b43e809` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
 
 ---
 
@@ -36,7 +36,7 @@ C:\Users\Leo\Desktop\gestor de presupuestos\
 Con `IUnitOfWork` / `UnitOfWorkFactory` para transacciones compartidas.
 
 <!-- AUTO:cuentas:start -->
-**Datos en la BD** (verificado con sqlcmd): clientes 10 · presupuestos 11 · cuotas 52 · pagos 6 · anotaciones 5
+**Datos en la BD** (verificado con sqlcmd): clientes 10 · presupuestos 11 · cuotas 68 · pagos 6 · anotaciones 5
 <!-- AUTO:cuentas:end -->
 
 ---
@@ -46,6 +46,13 @@ Con `IUnitOfWork` / `UnitOfWorkFactory` para transacciones compartidas.
 <!-- AUTO:estado:start -->
 ```
 git log --oneline
+  b43e809 feature: grafico ingresos mensuales, backup automatico BD, PDF historia paciente y recordatorio de cuotas
+  bb60e22 ui: boton Reportes de Ingresos con mismo estilo gris que Aranceles y separado
+  86a1445 pdf: alinear montos del plan de pagos a la derecha (sin espacios raros)
+  8528c1e feature: ventana de detalle de anotaciones e historial del cliente
+  4991dd8 ui+monto: formato es-AR '500.000,00' en todos los campos de monto
+  a432e36 test: cubre el backend del reporte de ingresos (repo/service/controller)
+  98c02c2 ui: reporte de ingresos en ventana detalle (reemplaza la pestaña)
   a34c4b0 feature: pantalla de Reportes de Ingresos por mes
   829be19 pdf: cuadro de seguimiento con 9 filas y firmas centradas
   b3e8807 pdf: cero warnings de nullability y firma centrada en pág 2
@@ -82,8 +89,9 @@ git log --oneline
   0b36b04 test: cobertura de atomicidad transaccional del UnitOfWork
   b90b54c Estado inicial: gestor de presupuestos odontologicos (WPF/.NET 9)
 
-Superado: 137, Total: 137
-git status    -> limpio (salvo este CHECKPOINT.md, pendiente de commit)
+Superado: 158, Total: 158
+git status    -> sucio:
+?? 1
 ```
 <!-- AUTO:estado:end -->
 

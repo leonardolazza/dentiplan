@@ -11,7 +11,6 @@ namespace BudgetManager.Services.Interfaces
         Task<PagedResult<PresupuestoDetalleDto>> GetDetallesPagedAsync(int pageNumber, int pageSize);
         Task<IEnumerable<PresupuestoDetalleDto>> GetAlertasMesActualAsync();
         Task<IEnumerable<PresupuestoDetalleDto>> GetByClienteIdAsync(int clienteId);
-        Task<IEnumerable<CuotaPorVencerDto>> GetCuotasPorVencerAsync(DateTime desde, DateTime hasta);
         Task<int> GuardarPresupuestoAsync(CreatePresupuestoDto dto);
         Task<int> GuardarUnificadoAsync(CreatePresupuestoUnificadoDto dto);
         Task<bool> ActualizarPresupuestoAsync(UpdatePresupuestoDto dto);

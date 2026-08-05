@@ -17,7 +17,6 @@ namespace BudgetManager.Controllers.Interfaces
         Task<OperationResult<decimal>> ObtenerSaldoRestanteAsync(int idPresupuesto);
         Task<OperationResult<bool>> ActualizarUnificadoAsync(UpdatePresupuestoDto dto);
         Task<OperationResult<IEnumerable<PresupuestoDetalleDto>>> GetByClienteIdAsync(int clienteId);
-        Task<OperationResult<IEnumerable<CuotaPorVencerDto>>> GetCuotasPorVencerAsync(DateTime desde, DateTime hasta);
     }
 
     public interface IClienteController

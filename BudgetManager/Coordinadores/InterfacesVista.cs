@@ -21,7 +21,7 @@ namespace BudgetManager.Coordinadores
     public interface IPresupuestoView : IViewBase
     {
         void MostrarListado(PagedResult<PresupuestoDetalleDto> paged);
-        void MostrarAlertasCuotas(IEnumerable<CuotaPorVencerDto> cuotas);
+        void MostrarAlertas(IEnumerable<PresupuestoDetalleDto> alertas, bool alertasDescartadas);
         void LimpiarAlta();
         void InicializarFechasAlta();
         void CargarMesesAlta();

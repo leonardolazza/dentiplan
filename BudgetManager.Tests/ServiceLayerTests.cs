@@ -61,7 +61,6 @@ namespace BudgetManager.Tests
         public Task<int> SoftDeleteAsync(int id, BudgetDbContext? context = null) => Task.FromResult(1);
         public Task<int> SoftDeleteByClienteIdAsync(int id, BudgetDbContext? context = null) => Task.FromResult(1);
         public Task<IEnumerable<PresupuestoDetalleDto>> GetByClienteIdAsync(int id, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<PresupuestoDetalleDto>());
-        public Task<IEnumerable<CuotaPorVencerDto>> GetCuotasPorVencerAsync(DateTime d, DateTime h, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<CuotaPorVencerDto>());
     }
 
     internal class PagoRepoStub : IPagoRepository

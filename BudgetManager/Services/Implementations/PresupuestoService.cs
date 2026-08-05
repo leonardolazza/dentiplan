@@ -57,9 +57,6 @@ namespace BudgetManager.Services.Implementations
         public Task<IEnumerable<PresupuestoDetalleDto>> GetByClienteIdAsync(int clienteId)
             => _presupuestoRepository.GetByClienteIdAsync(clienteId);
 
-        public Task<IEnumerable<CuotaPorVencerDto>> GetCuotasPorVencerAsync(DateTime desde, DateTime hasta)
-            => _presupuestoRepository.GetCuotasPorVencerAsync(desde, hasta);
-
         // ---- Comandos (escritura con transacción) ----
 
         public async Task<int> GuardarPresupuestoAsync(CreatePresupuestoDto dto)

@@ -35,7 +35,7 @@ namespace BudgetManager
         private int _currentEditClienteId = -1;
         private int _currentEditBudgetId = -1;
         private string _originalEditDni = string.Empty;
-        private List<CuotaPorVencerDto> _cuotasPorVencer = new();
+        private bool _alertsDismissed = false;
 
         // Lista local de la página actual para filtrado en memoria
         private IEnumerable<PresupuestoDetalleDto> _listadoGeneral = new List<PresupuestoDetalleDto>();
@@ -107,14 +107,6 @@ namespace BudgetManager
         {
             if (cmbPageSize?.SelectedItem is ComboBoxItem item && int.TryParse(item.Content?.ToString(), out int newSize))
                 await _presupuestoCoordinator.CambiarTamanoPaginaAsync(newSize);
-        }
-
-        private void BtnVerAlertas_Click(object sender, RoutedEventArgs e)
-        {
-            if (_cuotasPorVencer == null || _cuotasPorVencer.Count == 0) return;
-            var ventana = new AlertasCuotasWindow(_cuotasPorVencer, async id => await _editorCoordinator.CargarPresupuestoAsync(id));
-            ventana.Owner = this;
-            ventana.ShowDialog();
         }
 
         private async void BtnHistoriaPaciente_Click(object sender, RoutedEventArgs e)
@@ -283,21 +275,44 @@ namespace BudgetManager
             dgvPresupuestos.ItemsSource = filtered;
         }
 
-        public void MostrarAlertasCuotas(IEnumerable<CuotaPorVencerDto> cuotas)
+        public void MostrarAlertas(IEnumerable<PresupuestoDetalleDto> alertas, bool alertasDescartadas)
         {
-            _cuotasPorVencer = (cuotas ?? new List<CuotaPorVencerDto>()).ToList();
-            if (btnAlertasHeader == null) return;
+            if (lstAlertas == null) return;
+            int deudasActivas = alertas?.Count() ?? 0;
+            lstAlertas.ItemsSource = alertas?.ToList();
 
-            if (_cuotasPorVencer.Count > 0)
+            if (deudasActivas > 0)
             {
-                btnAlertasHeader.Content = $"⏰ Cuotas por vencer ({_cuotasPorVencer.Count})";
-                btnAlertasHeader.Visibility = Visibility.Visible;
-                btnAlertasHeader.ToolTip = "Hay cuotas próximas a vencer o vencidas. Haga clic para ver el detalle.";
+                if (btnAlertasHeader != null) btnAlertasHeader.Content = $"⚠️ Ver Alertas ({deudasActivas})";
+                if (lblAlertaInfo != null) lblAlertaInfo.Text = $"* Se detectaron {deudasActivas} cobro(s) pendiente(s) este mes.";
+                if (grpAlertas != null) grpAlertas.Header = "⚠️ Notificaciones del Mes Actual (Avisos de Falta de Pago)";
+
+                if (!alertasDescartadas)
+                {
+                    if (grpAlertas != null) grpAlertas.Visibility = Visibility.Visible;
+                    if (btnAlertasHeader != null) btnAlertasHeader.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    if (grpAlertas != null) grpAlertas.Visibility = Visibility.Collapsed;
+                    if (btnAlertasHeader != null) btnAlertasHeader.Visibility = Visibility.Visible;
+                }
             }
             else
             {
-                btnAlertasHeader.Visibility = Visibility.Collapsed;
+                if (grpAlertas != null) grpAlertas.Visibility = Visibility.Collapsed;
+                if (btnAlertasHeader != null) btnAlertasHeader.Visibility = Visibility.Collapsed;
             }
+            _alertsDismissed = alertasDescartadas;
+        }
+
+        private void BtnVerAlertas_Click(object sender, RoutedEventArgs e) => _presupuestoCoordinator.VerAlertasSolicitado();
+        private void BtnAceptarAlerta_Click(object sender, RoutedEventArgs e) => _presupuestoCoordinator.AceptarAlertasSolicitado();
+
+        private void BtnAlertaCobrar_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is int id)
+                _ = _editorCoordinator.CargarPresupuestoAsync(id);
         }
 
         public void LimpiarAlta()

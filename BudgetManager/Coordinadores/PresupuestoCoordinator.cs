@@ -21,6 +21,7 @@ namespace BudgetManager.Coordinadores
         private int _totalPages = 1;
 
         private List<PresupuestoDetalleDto> _ultimasAlertas = new();
+        private bool _alertasDescartadas = false;
 
         public PresupuestoCoordinator(IPresupuestoController presupuestoController, IPresupuestoView view)
         {
@@ -40,7 +41,7 @@ namespace BudgetManager.Coordinadores
         public async Task RefrescarTodoAsync()
         {
             await CargarListadoAsync();
-            await CargarAlertasCuotasAsync();
+            await CargarAlertasAsync();
         }
 
         public async Task CargarListadoAsync()
@@ -77,18 +78,33 @@ namespace BudgetManager.Coordinadores
             }
         }
 
-        public async Task CargarAlertasCuotasAsync()
+        public async Task CargarAlertasAsync()
         {
-            // Cuotas vencidas (hasta 30 días atrás) y por vencer (próximos 7 días).
-            var hoy = DateTime.Today;
-            var desde = hoy.AddDays(-30);
-            var hasta = hoy.AddDays(7);
+            var result = await _presupuestoController.GetAlertasMesActualAsync();
+            if (!result.Success || result.Data == null)
+            {
+                if (result != null && !string.IsNullOrEmpty(result.Message))
+                    _view.MostrarError($"Error al cargar alertas de deudores: {result.Message}", "Error de Sistema");
+                return;
+            }
 
-            var result = await _presupuestoController.GetCuotasPorVencerAsync(desde, hasta);
-            if (result != null && result.Success && result.Data != null)
-                _view.MostrarAlertasCuotas(result.Data);
-            else
-                _view.MostrarAlertasCuotas(new List<CuotaPorVencerDto>());
+            _ultimasAlertas = result.Data
+                .Where(a => a != null && a.SaldoRestante > 0.01m)
+                .ToList()!;
+
+            _view.MostrarAlertas(_ultimasAlertas, _alertasDescartadas);
+        }
+
+        public void VerAlertasSolicitado()
+        {
+            _alertasDescartadas = false;
+            _view.MostrarAlertas(_ultimasAlertas, _alertasDescartadas);
+        }
+
+        public void AceptarAlertasSolicitado()
+        {
+            _alertasDescartadas = true;
+            _view.MostrarAlertas(_ultimasAlertas, _alertasDescartadas);
         }
 
         public async Task GuardarUnificadoAsync()
