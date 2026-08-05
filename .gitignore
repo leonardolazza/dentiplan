@@ -99,7 +99,8 @@ aranceles.json
 Presupuestos_Generados/
 *_generado.pdf
 
-## ── Herramientas ────────────────────────────────────────────────────
+## ── Instalador (excepción: versionar el setup para distribuir) ──
+!installer/DentiPlan-Setup.exe
 
 ## graphify: grafo regenerable, no versionar
 graphify-out/
