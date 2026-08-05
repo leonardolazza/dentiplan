@@ -66,7 +66,11 @@ namespace BudgetManager
                 var version = System.Reflection.Assembly.GetExecutingAssembly()
                     .GetName().Version;
                 if (version != null)
-                    txtVersion.Text = $"v{version.Major}.{version.Minor}.{version.Build}";
+                {
+                    var v = $"v{version.Major}.{version.Minor}.{version.Build}";
+                    txtVersion.Text = v;
+                    this.Title = $"DentiPlan {v}";
+                }
             }
             catch
             {
