@@ -1,5 +1,7 @@
-; DentiPlan - Instalador completo (todo en uno, offline)
-; Incluye la app (self-contained) + SQL Server Express (se instala solo si falta).
+; DentiPlan - Instalador completo (todo en uno)
+; Incluye la app (self-contained, .NET embebido) + SQL Server Express (se instala solo si falta).
+; Detecta si ya existe la instancia SQLEXPRESS y la omite (no da error).
+; El asistente muestra el logo y el nombre DentiPlan.
 ; Compilar con: ISCC.exe DentiPlan.iss
 
 #define MyAppName "DentiPlan"
@@ -20,6 +22,9 @@ AllowNoIcons=no
 OutputDir=installer
 OutputBaseFilename={#MyAppName}-Setup
 SetupIconFile=BudgetManager\Recursos\LogoDentiPlan.ico
+WizardSmallImageFile=BudgetManager\Recursos\LogoDentiPlan.png
+WizardImageFile=installer-deps\DentiPlan-Wizard.png
+WizardImageStretch=no
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -32,9 +37,9 @@ UninstallDisplayName={#MyAppName}
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Files]
-; App self-contained (runtime .NET embebido)
+; App self-contained (runtime .NET embebido). No requiere .NET instalado en destino.
 Source: "publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-; SQL Server Express (solo se extrae a temp y se ejecuta si falta la instancia)
+; SQL Server Express (solo se extrae a temp y se ejecuta si falta la instancia SQLEXPRESS)
 Source: "installer-deps\SQLEXPR_x64_ENU.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Icons]
@@ -73,9 +78,9 @@ begin
   if InstallSQL then
   begin
     // Aviso previo: la instalacion de SQL Server Express puede tardar varios minutos
-    MsgBox('No se detecto SQL Server Express en este equipo.' + #13#10 +
-           'El instalador configurara SQL Server Express (instancia SQLEXPRESS) automaticamente.' + #13#10 +
-           'Este paso puede tardar varios minutos. No cierre el asistente.',
+    MsgBox('No se detecto la instancia SQL Server Express (SQLEXPRESS) en este equipo.' + #13#10 +
+           'El instalador la configurara automaticamente. Este paso puede tardar varios minutos.' + #13#10 +
+           'No cierre el asistente.',
            mbInformation, MB_OK);
   end;
 end;
@@ -90,9 +95,12 @@ begin
     if InstallSQL then
     begin
       WizardForm.StatusLabel.Caption := 'Instalando SQL Server Express (puede tardar varios minutos)...';
-      // Se usa el instalador web de SQL Server Express (SSEI): descarga e instala
-      // la instancia SQLEXPRESS silenciosamente. Requiere conexion a internet en el equipo destino.
-      Params := '/Action=Install /Language=En /Quiet /SQLINSTANCENAME=SQLEXPRESS /IACCEPTSQLSERVERLICENSETERMS';
+      // Instalador de SQL Server Express. Requiere el binario completo en installer-deps.
+      Params := '/Q /ACTION=Install /FEATURES=SQL /INSTANCENAME=SQLEXPRESS ' +
+                '/SQLSVCACCOUNT="NT AUTHORITY\NETWORK SERVICE" ' +
+                '/SQLSYSADMINACCOUNTS="BUILTIN\Administrators" ' +
+                '/AGTSVCACCOUNT="NT AUTHORITY\NETWORK SERVICE" ' +
+                '/TCPENABLED=1 /UPDATEENABLED=0 /IACCEPTSQLSERVERLICENSETERMS';
       if Exec(ExpandConstant('{tmp}\SQLEXPR_x64_ENU.exe'), Params,
               '', SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode) then
       begin
