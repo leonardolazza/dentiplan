@@ -116,7 +116,7 @@ namespace BudgetManager
 
             graficoCanvas.Children.Clear();
 
-            double padL = 10, padR = 10, padT = 12, padB = 22;
+            double padL = 10, padR = 10, padT = 12, padB = 26;
             double areaW = w - padL - padR;
             double areaH = h - padT - padB;
             double baseY = padT + areaH;
@@ -160,7 +160,7 @@ namespace BudgetManager
                 {
                     Text = _culture.DateTimeFormat.GetAbbreviatedMonthName(m.mes),
                     Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184)),
-                    FontSize = 9
+                    FontSize = 11
                 };
                 tbMes.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 Canvas.SetLeft(tbMes, x + barW / 2 - tbMes.DesiredSize.Width / 2);
@@ -174,12 +174,12 @@ namespace BudgetManager
                     {
                         Text = m.total.ToString("C0", _culture),
                         Foreground = new SolidColorBrush(Colors.White),
-                        FontSize = 9,
+                        FontSize = 11,
                         FontWeight = FontWeights.SemiBold
                     };
                     tbVal.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                     Canvas.SetLeft(tbVal, x + barW / 2 - tbVal.DesiredSize.Width / 2);
-                    Canvas.SetTop(tbVal, Math.Max(padT, y - 14));
+                    Canvas.SetTop(tbVal, Math.Max(padT, y - 18));
                     graficoCanvas.Children.Add(tbVal);
                 }
             }

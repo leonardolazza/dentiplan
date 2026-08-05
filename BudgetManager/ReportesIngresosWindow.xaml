@@ -158,20 +158,25 @@
                     <Style TargetType="DataGridColumnHeader">
                         <Setter Property="Background" Value="#334155"/>
                         <Setter Property="Foreground" Value="#f8fafc"/>
-                        <Setter Property="Padding" Value="10,6"/>
+                        <Setter Property="Padding" Value="10,8"/>
+                        <Setter Property="FontSize" Value="13"/>
                         <Setter Property="FontWeight" Value="SemiBold"/>
                         <Setter Property="BorderThickness" Value="0,0,1,1"/>
                         <Setter Property="BorderBrush" Value="#475569"/>
                     </Style>
                     <Style TargetType="DataGridRow">
                         <Setter Property="Foreground" Value="#f8fafc"/>
-                        <Setter Property="Height" Value="32"/>
+                        <Setter Property="Height" Value="38"/>
+                        <Setter Property="FontSize" Value="13"/>
                         <Style.Triggers>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter Property="Background" Value="#0d9488"/>
                                 <Setter Property="Foreground" Value="White"/>
                             </Trigger>
                         </Style.Triggers>
+                    </Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="VerticalAlignment" Value="Center"/>
                     </Style>
                 </DataGrid.Resources>
                 <DataGrid.Columns>
