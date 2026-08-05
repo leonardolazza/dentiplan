@@ -34,6 +34,7 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <Resource Include="Recursos\LogoDentiPlan.png" />
+    <Resource Include="Recursos\LogoDentiPlan.ico" />
   </ItemGroup>
 
 </Project>

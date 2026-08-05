@@ -5,6 +5,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         mc:Ignorable="d"
         Title="Reporte de Ingresos" Height="640" Width="900"
+        Icon="pack://application:,,,/Recursos/LogoDentiPlan.ico"
         WindowStartupLocation="CenterScreen"
         Background="#0f172a" Foreground="#f8fafc" FontFamily="Segoe UI">
 

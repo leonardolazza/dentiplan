@@ -6,6 +6,7 @@
         xmlns:ctl="clr-namespace:BudgetManager.Controls"
         mc:Ignorable="d"
         Title="Editor de Aranceles Odontológicos" Height="640" Width="820"
+        Icon="pack://application:,,,/Recursos/LogoDentiPlan.ico"
         WindowStartupLocation="CenterScreen"
         Background="#0f172a" Foreground="#f8fafc" FontFamily="Segoe UI">
 

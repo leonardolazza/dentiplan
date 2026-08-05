@@ -6,6 +6,7 @@
         xmlns:ctl="clr-namespace:BudgetManager.Controls"
         mc:Ignorable="d"
         Title="Gestor de Presupuestos - Premium Edition" Height="780" Width="1200"
+        Icon="pack://application:,,,/Recursos/LogoDentiPlan.ico"
         WindowStartupLocation="CenterScreen"
         Background="#0f172a"
         Foreground="#f8fafc"
