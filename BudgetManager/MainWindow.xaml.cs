@@ -775,7 +775,7 @@ namespace BudgetManager
             }
             catch (Exception ex)
             {
-                try { System.IO.File.WriteAllText(@"C:\temp\rep_err.txt", ex.ToString()); } catch { }
+                try { System.IO.File.WriteAllText(AppPaths.RepErrorPath, ex.ToString()); } catch { }
                 throw;
             }
         }

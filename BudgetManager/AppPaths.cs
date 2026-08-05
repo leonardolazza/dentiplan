@@ -17,6 +17,7 @@ namespace BudgetManager
         public static string BackupsDir => Path.Combine(BaseDir, "Backups");
         public static string LogsDir => Path.Combine(BaseDir, "logs");
         public static string ErrorLogPath => Path.Combine(LogsDir, "error.log");
+        public static string RepErrorPath => Path.Combine(LogsDir, "rep_err.txt");
 
         public static string ArancelesJson => Path.Combine(BaseDir, "aranceles.json");
         public static string AppSettingsPath => Path.Combine(BaseDir, "appsettings.json");
