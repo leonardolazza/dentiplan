@@ -153,6 +153,17 @@ namespace BudgetManager
         }
         private async void BtnBackup_Click(object sender, RoutedEventArgs e)
         {
+            var confirm = MessageBox.Show(
+                "¿Realmente desea generar un backup de la base de datos?\n\n" +
+                "Se guardará un respaldo completo en la carpeta Backups (junto al programa), " +
+                "con un instructivo que indica la fecha y el rango de datos resguardados.",
+                "Confirmar backup de la base de datos",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (confirm != MessageBoxResult.Yes)
+                return;
+
             var result = await _backupService.BackupNowAsync();
             if (result.Success)
                 MessageBox.Show(result.Message, "Backup de la base de datos", MessageBoxButton.OK, MessageBoxImage.Information);
