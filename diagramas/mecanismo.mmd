@@ -1,0 +1,16 @@
+flowchart LR
+    UI["UI WPF (MainWindow)"] -->|eventos| COORD["Coordinadores"]
+    COORD -->|llama| CTRL["Controllers (MVC)"]
+    CTRL -->|valida DTOs| VAL["FluentValidation"]
+    CTRL -->|usa| SVC["Services (lógica de negocio)"]
+    SVC -->|repositorios| REPO["Repositories + UnitOfWork"]
+    REPO -->|EF Core| CTX["BudgetDbContext"]
+    CTX -->|SQL embebido| DB[("SQLite\n%LocalAppData%\\DentiPlan\\BudgetManager.db")]
+
+    CTRL -->|backup| BAK["BackupService\ncopia .db -> Backups/"]
+    BAK --> DB
+
+    classDef ui fill:#e3f2fd,stroke:#1565c0;
+    classDef data fill:#e8f5e9,stroke:#2e7d32;
+    class UI,COORD,CTRL,SVC,REPO,BAK ui;
+    class CTX,DB data;

@@ -14,7 +14,7 @@ namespace BudgetManager.Tests
     /// - el modelo del DbContext debe compilar (cualquier cambio en OnModelCreating que
     ///   rompa el modelo falla aqui, y advertiria de una migracion pendiente);
     /// - la migracion InitialCreate debe existir en el ensamblado (nadie la borro);
-    /// - DatabaseConfig debe devolver siempre una connection string (archivo o fallback).
+    /// - DatabaseConfig debe devolver siempre una connection string SQLite (archivo o fallback).
     /// </summary>
     public class MigrationsTests
     {
@@ -52,13 +52,14 @@ namespace BudgetManager.Tests
         }
 
         [Fact]
-        public void DatabaseConfig_devuelve_connection_string_no_vacia()
+        public void DatabaseConfig_devuelve_connection_string_sqlite_no_vacia()
         {
-            // Con o sin appsettings.json, el fallback garantiza una cadena valida.
+            // Con o sin appsettings.json, el fallback garantiza una cadena SQLite valida.
             var cs = DatabaseConfig.ConnectionString;
             cs.Should().NotBeNullOrWhiteSpace();
-            cs.Should().Contain("SQLEXPRESS", "la conexion apunta a la instancia local de SQL Server Express");
-            cs.Should().Contain("BudgetManagerDb", "la base es BudgetManagerDb");
+            cs.Should().Contain("Data Source", "la conexion SQLite apunta a un archivo .db");
+            cs.Should().Contain("BudgetManager.db", "el archivo de base de datos es BudgetManager.db");
+            cs.Should().NotContain("SQLEXPRESS", "no debe quedar referencia a SQL Server Express");
         }
     }
 }

@@ -22,16 +22,28 @@ namespace BudgetManager
         public static string ArancelesJson => Path.Combine(BaseDir, "aranceles.json");
         public static string AppSettingsPath => Path.Combine(BaseDir, "appsettings.json");
 
+        /// <summary>
+        /// Directorio de la base de datos SQLite embebida en el perfil del usuario
+        /// (%LocalAppData%\DentiPlan). Se crea en runtime; la DB no se entrega vacía.
+        /// </summary>
+        public static string DatabaseDir =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DentiPlan");
+
+        /// <summary>Ruta del archivo de base de datos SQLite (BudgetManager.db).</summary>
+        public static string DatabasePath => Path.Combine(DatabaseDir, "BudgetManager.db");
+
         public static string ImagenesDir => Path.Combine(BaseDir, "imagenes");
         public static string LogoPdfPath => Path.Combine(ImagenesDir, "logo_nuevo_sin_fondo.png");
 
         /// <summary>
-        /// Crea las carpetas de trabajo si no existen (Backups y logs). No lanza si falla.
+        /// Crea las carpetas de trabajo si no existen (base de datos, Backups y logs).
+        /// No lanza si falla.
         /// </summary>
         public static void EnsureDirectories()
         {
             try
             {
+                Directory.CreateDirectory(DatabaseDir);
                 Directory.CreateDirectory(BackupsDir);
                 Directory.CreateDirectory(LogsDir);
             }

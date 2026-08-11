@@ -102,8 +102,15 @@ Presupuestos_Generados/
 ## ── Instalador (excepción: versionar el setup para distribuir) ──
 !installer/DentiPlan-Setup.exe
 
+## Resultados de publicacion (dotnet publish) — NO versionar (binarios self-contained ~150MB)
+publish/
+
+## Instalador: versionar solo el .exe; el .zip es duplicado del artefacto
+installer/DentiPlan-Setup.zip
+
 ## graphify: grafo regenerable, no versionar
 graphify-out/
+
 
 ## Obsidian (si la carpeta se abre como bóveda)
 .obsidian/

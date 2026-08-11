@@ -6,15 +6,16 @@ namespace BudgetManager.Services.Interfaces
     public interface IBackupService
     {
         /// <summary>
-        /// Genera un backup de la base de datos (volcado .bak) en la carpeta Backups/
-        /// junto al ejecutable, invocando sqlcmd. Devuelve OperationResult con la ruta.
+        /// Genera un backup de la base de datos SQLite embebida copiando el archivo .db
+        /// a la carpeta Backups/ (junto a un instructivo .txt). Devuelve OperationResult
+        /// con la ruta del archivo generado.
         /// </summary>
         Task<OperationResult<bool>> BackupNowAsync();
 
         /// <summary>
-        /// Calcula el servidor, la base de datos y la ruta destino del .bak a partir de
-        /// la connection string. Expuesto para testear el armado del comando sin ejecutar sqlcmd.
+        /// Calcula la ruta destino del backup (.db) en la carpeta Backups/, con timestamp.
+        /// Expuesto para testear el armado de la ruta sin copiar el archivo.
         /// </summary>
-        (string Server, string Database, string BakPath) BuildBackupTarget();
+        string BuildBackupTarget();
     }
 }

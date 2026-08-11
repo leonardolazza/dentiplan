@@ -1,7 +1,7 @@
 # CHECKPOINT — Gestor de Presupuestos
 
 > **Para retomar:** decile a Hermes **"leelo"** y este archivo lo pone al día.
-> Última actualización: 2026-08-04 · commit `b43e809` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
+> Última actualización: 2026-08-10 · commit `849439b` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
 
 ---
 
@@ -36,7 +36,7 @@ C:\Users\Leo\Desktop\gestor de presupuestos\
 Con `IUnitOfWork` / `UnitOfWorkFactory` para transacciones compartidas.
 
 <!-- AUTO:cuentas:start -->
-**Datos en la BD** (verificado con sqlcmd): clientes 10 · presupuestos 11 · cuotas 68 · pagos 6 · anotaciones 5
+**Datos en la BD** (verificado con sqlcmd): clientes 25 · presupuestos 11 · cuotas 72 · pagos 6 · anotaciones 5
 <!-- AUTO:cuentas:end -->
 
 ---
@@ -46,6 +46,21 @@ Con `IUnitOfWork` / `UnitOfWorkFactory` para transacciones compartidas.
 <!-- AUTO:estado:start -->
 ```
 git log --oneline
+  849439b build: script para descargar medios offline de SQL Express como administrador (Modo B)
+  ea764bf build: instalador con logo+nombre DentiPlan, deteccion SQL (omite si ya existe) y banner
+  848332b build: installer con logica de SQL Express (SSEI embebido, deteccion e instalacion)
+  6bfa50e build: instalador Inno Setup self-contained (DentiPlan-Setup.exe) + excepcion gitignore
+  893e388 build: instalador Inno Setup (self-contained) + DentiPlan-Setup.exe
+  3f8785e ui: titulo de ventana principal DentiPlan vX.Y.Z (dinamico desde el ensamblado)
+  25c1143 ui: logo transparente y favicon (.ico) en las 4 ventanas
+  f3d8f9c refactor: ruta rep_err.txt a AppPaths.LogsDir (eliminar ultima absoluta hardcodeada)
+  37a8719 refactor: centralizar rutas en AppPaths (relativas al ensamblado) y eliminar ruta absoluta hardcodeada del logo
+  5ff0cc0 ui: nombre DentiPlan, logo en header y version v1.0.0
+  661006e fix: blindar funcionamiento - log de excepciones, deteccion temprana de BD y backup robusto (sqlcmd+conexion)
+  48377b0 tests: unit (controllers con stubs) e integracion SQLite (repos Anotacion/Cliente/Cuota) + aislamiento por archivo
+  4503089 backup: confirmar antes de generar y crear instructivo con fecha y rango de datos
+  8960731 ui: agrandar etiquetas del grafico de ingresos (meses y montos) y tabla de detalle
+  0c5d670 revert: volver al sistema de avisos de deudas activas y eliminar recordatorio de cuotas (Fase 5)
   b43e809 feature: grafico ingresos mensuales, backup automatico BD, PDF historia paciente y recordatorio de cuotas
   bb60e22 ui: boton Reportes de Ingresos con mismo estilo gris que Aranceles y separado
   86a1445 pdf: alinear montos del plan de pagos a la derecha (sin espacios raros)
@@ -89,9 +104,11 @@ git log --oneline
   0b36b04 test: cobertura de atomicidad transaccional del UnitOfWork
   b90b54c Estado inicial: gestor de presupuestos odontologicos (WPF/.NET 9)
 
-Superado: 158, Total: 158
+Superado: 183, Total: 183
 git status    -> sucio:
-?? 1
+ M DentiPlan.iss
+ M descargar_sql_offline.ps1
+ M installer/DentiPlan-Setup.exe
 ```
 <!-- AUTO:estado:end -->
 

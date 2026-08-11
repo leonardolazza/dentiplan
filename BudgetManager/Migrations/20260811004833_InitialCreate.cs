@@ -15,12 +15,12 @@ namespace BudgetManager.Migrations
                 name: "Clientes",
                 columns: table => new
                 {
-                    id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    nombre = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
-                    contacto = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    dni = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: true),
-                    activo = table.Column<bool>(type: "bit", nullable: false, defaultValue: true)
+                    id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    nombre = table.Column<string>(type: "TEXT", maxLength: 150, nullable: false),
+                    contacto = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    dni = table.Column<string>(type: "TEXT", maxLength: 20, nullable: true),
+                    activo = table.Column<bool>(type: "INTEGER", nullable: false, defaultValue: true)
                 },
                 constraints: table =>
                 {
@@ -31,12 +31,12 @@ namespace BudgetManager.Migrations
                 name: "Anotaciones",
                 columns: table => new
                 {
-                    id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    id_cliente = table.Column<int>(type: "int", nullable: false),
-                    anotacion = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    fecha_registro = table.Column<DateTime>(type: "datetime", nullable: false),
-                    activo = table.Column<bool>(type: "bit", nullable: false, defaultValue: true)
+                    id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    id_cliente = table.Column<int>(type: "INTEGER", nullable: false),
+                    anotacion = table.Column<string>(type: "TEXT", nullable: false),
+                    fecha_registro = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    activo = table.Column<bool>(type: "INTEGER", nullable: false, defaultValue: true)
                 },
                 constraints: table =>
                 {
@@ -53,17 +53,17 @@ namespace BudgetManager.Migrations
                 name: "Presupuestos",
                 columns: table => new
                 {
-                    id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    id_cliente = table.Column<int>(type: "int", nullable: false),
-                    descripcion = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    monto_total = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    mes_aviso = table.Column<int>(type: "int", nullable: false),
-                    tratamiento = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: true),
-                    estado = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
-                    doctor = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    validez_dias = table.Column<int>(type: "int", nullable: true, defaultValue: 15),
-                    activo = table.Column<bool>(type: "bit", nullable: false, defaultValue: true)
+                    id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    id_cliente = table.Column<int>(type: "INTEGER", nullable: false),
+                    descripcion = table.Column<string>(type: "TEXT", nullable: false),
+                    monto_total = table.Column<decimal>(type: "TEXT", nullable: false),
+                    mes_aviso = table.Column<int>(type: "INTEGER", nullable: false),
+                    tratamiento = table.Column<string>(type: "TEXT", maxLength: 150, nullable: true),
+                    estado = table.Column<string>(type: "TEXT", maxLength: 50, nullable: true),
+                    doctor = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    validez_dias = table.Column<int>(type: "INTEGER", nullable: true, defaultValue: 15),
+                    activo = table.Column<bool>(type: "INTEGER", nullable: false, defaultValue: true)
                 },
                 constraints: table =>
                 {
@@ -80,14 +80,14 @@ namespace BudgetManager.Migrations
                 name: "Cuotas",
                 columns: table => new
                 {
-                    id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    id_presupuesto = table.Column<int>(type: "int", nullable: false),
-                    concepto = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    id_presupuesto = table.Column<int>(type: "INTEGER", nullable: false),
+                    concepto = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
                     fecha_limite = table.Column<DateTime>(type: "datetime", nullable: true),
-                    monto = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    modalidad = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    activo = table.Column<bool>(type: "bit", nullable: false, defaultValue: true)
+                    monto = table.Column<decimal>(type: "TEXT", nullable: false),
+                    modalidad = table.Column<string>(type: "TEXT", maxLength: 50, nullable: false),
+                    activo = table.Column<bool>(type: "INTEGER", nullable: false, defaultValue: true)
                 },
                 constraints: table =>
                 {
@@ -104,12 +104,12 @@ namespace BudgetManager.Migrations
                 name: "Pagos",
                 columns: table => new
                 {
-                    id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    id_presupuesto = table.Column<int>(type: "int", nullable: false),
-                    monto_pagado = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    fecha_pago = table.Column<DateTime>(type: "datetime", nullable: false),
-                    activo = table.Column<bool>(type: "bit", nullable: false, defaultValue: true)
+                    id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    id_presupuesto = table.Column<int>(type: "INTEGER", nullable: false),
+                    monto_pagado = table.Column<decimal>(type: "TEXT", nullable: false),
+                    fecha_pago = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    activo = table.Column<bool>(type: "INTEGER", nullable: false, defaultValue: true)
                 },
                 constraints: table =>
                 {
