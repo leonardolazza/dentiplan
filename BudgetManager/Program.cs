@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Microsoft.EntityFrameworkCore;
 using BudgetManager.GlobalExceptionHandler;
 using BudgetManager.Models.Catalogos;
@@ -33,32 +34,26 @@ static class Program
         // Cargar precios de aranceles editados (aranceles.json) antes de armar la UI,
         // para que el autocompletado y la sugerencia de monto usen los precios vigentes.
         CatalogoTratamientos.CargarOverrides();
-        // Inicializar Entity Framework Core (aplica migraciones pendientes)
-        // y verificar conectividad con la base de datos antes de mostrar la interfaz.
+        // Inicializar Entity Framework Core: Migrate() crea la base de datos SQLite si no
+        // existe (instalacion fresca) y aplica migraciones pendientes. NO se usa CanConnect()
+        // antes: en SQLite, sobre una BD nueva inexistente CanConnect() devuelve false y la
+        // app cerraria con un error enganoso en la primera ejecucion. Migrate() crea el archivo.
         try
         {
             using (var context = new BudgetDbContext())
             {
-                if (!context.Database.CanConnect())
-                {
-                    System.Windows.MessageBox.Show(
-                        "No se pudo conectar con la base de datos (SQL Server Express).\n\n" +
-                        "Verifique que el servicio SQL Server (.\\)SQLEXPRESS esté iniciado y que la base de datos 'BudgetManagerDb' exista.\n\n" +
-                        "La aplicación se cerrará.",
-                        "Error de conexión a la base de datos",
-                        System.Windows.MessageBoxButton.OK,
-                        System.Windows.MessageBoxImage.Error);
-                    return;
-                }
-
                 context.Database.Migrate();
             }
         }
         catch (Exception ex)
         {
+            try { File.AppendAllText(AppPaths.ErrorLogPath,
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] DB init failed: {ex}\n"); } catch { /* ignore */ }
             System.Windows.MessageBox.Show(
                 $"No se pudo inicializar la base de datos: {ex.Message}\n\n" +
-                "Verifique que SQL Server Express esté disponible. La aplicación se cerrará.",
+                $"Ubicación esperada: {AppPaths.DatabasePath}\n" +
+                "Verifique que la carpeta tenga permisos de escritura y que el disco no esté lleno. " +
+                "La aplicación se cerrará.",
                 "Error de base de datos",
                 System.Windows.MessageBoxButton.OK,
                 System.Windows.MessageBoxImage.Error);
