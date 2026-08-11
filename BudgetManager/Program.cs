@@ -73,7 +73,7 @@ static class Program
         // 2. Servicios de Negocio
         IClienteService clienteService = new ClienteService(clienteRepository, presupuestoRepository, pagoRepository, anotacionRepository, cuotaRepository, uowFactory);
         IPresupuestoService presupuestoService = new PresupuestoService(clienteRepository, presupuestoRepository, pagoRepository, cuotaRepository, uowFactory);
-        IPagoService pagoService = new PagoService(pagoRepository, presupuestoRepository);
+        IPagoService pagoService = new PagoService(pagoRepository, presupuestoRepository, uowFactory);
         IAnotacionService anotacionService = new AnotacionService(anotacionRepository, clienteRepository);
         IBackupService backupService = new BackupService();
 

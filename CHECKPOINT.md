@@ -1,7 +1,7 @@
 # CHECKPOINT — Gestor de Presupuestos
 
 > **Para retomar:** decile a Hermes **"leelo"** y este archivo lo pone al día.
-> Última actualización: 2026-08-10 · commit `849439b` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
+> Última actualización: 2026-08-11 · commit `c55895c` (HEAD, plan MVVM #5) — fases 1-4 hechas y verificadas, #5 falta ejecutar
 
 ---
 
@@ -46,6 +46,8 @@ Con `IUnitOfWork` / `UnitOfWorkFactory` para transacciones compartidas.
 <!-- AUTO:estado:start -->
 ```
 git log --oneline
+  c55895c fix(saas): evitar cierre en primera ejecucion por CanConnect antes de Migrate
+  9996b04 refactor(saas): migrar capa de datos a SQLite embebida y alinear docs/instalador
   849439b build: script para descargar medios offline de SQL Express como administrador (Modo B)
   ea764bf build: instalador con logo+nombre DentiPlan, deteccion SQL (omite si ya existe) y banner
   848332b build: installer con logica de SQL Express (SSEI embebido, deteccion e instalacion)
@@ -104,11 +106,9 @@ git log --oneline
   0b36b04 test: cobertura de atomicidad transaccional del UnitOfWork
   b90b54c Estado inicial: gestor de presupuestos odontologicos (WPF/.NET 9)
 
-Superado: 183, Total: 183
+Superado: 187, Total: 187
 git status    -> sucio:
- M DentiPlan.iss
- M descargar_sql_offline.ps1
- M installer/DentiPlan-Setup.exe
+M installer/DentiPlan-Setup.exe
 ```
 <!-- AUTO:estado:end -->
 

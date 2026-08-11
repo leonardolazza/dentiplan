@@ -147,8 +147,7 @@ namespace BudgetManager.Coordinadores
             var dto = new CreatePagoDto
             {
                 IdPresupuesto = _view.EdicionPresupuestoId,
-                MontoPagado = _view.EdicionMontoPago,
-                FechaPago = DateTime.Now
+                MontoPagado = _view.EdicionMontoPago
             };
 
             var res = await _pagoController.RegistrarPagoAsync(dto);

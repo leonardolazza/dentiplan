@@ -154,7 +154,8 @@ namespace BudgetManager.Tests
         {
             var service = new PagoService(
                 new PagoRepoStub(new List<IngresoMensualDto>(), new List<PagoDto>()),
-                new PresupuestoRepoStub(new List<PresupuestoDetalleDto>()));
+                new PresupuestoRepoStub(new List<PresupuestoDetalleDto>()),
+                new UnitOfWorkFactoryStub());
 
             // desde > hasta -> debe lanzar ValidationException
             Func<Task> act = async () => await service.GetIngresosPorMesAsync(new DateTime(2026, 5, 1), new DateTime(2026, 1, 1));

@@ -237,7 +237,7 @@ namespace BudgetManager.Tests
     public class PagoServiceTests
     {
         private static PagoService Build(PresupuestoRepoStub pRepo, PagoRepoStub pgRepo)
-            => new PagoService(pgRepo, pRepo);
+            => new PagoService(pgRepo, pRepo, new UnitOfWorkFactoryStub());
 
         [Fact]
         public async Task GetAllActiveAsync_mapea()

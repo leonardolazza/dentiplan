@@ -125,7 +125,7 @@ namespace BudgetManager.Tests
                 new Pago { Id = 2, IdPresupuesto = 11, MontoPagado = 2500m, FechaPago = new DateTime(2026, 8, 12), Activo = true, Presupuesto = null }
             };
 
-            var service = new PagoService(new PagoRepoConPresupuesto(pagos), new PresupuestoRepoStub());
+            var service = new PagoService(new PagoRepoConPresupuesto(pagos), new PresupuestoRepoStub(), new UnitOfWorkFactoryStub());
 
             var reporte = (await service.GetReporteIngresosAsync(8, 2026)).ToList();
 

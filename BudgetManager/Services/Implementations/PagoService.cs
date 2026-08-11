@@ -14,13 +14,16 @@ namespace BudgetManager.Services.Implementations
     {
         private readonly IPagoRepository _pagoRepository;
         private readonly IPresupuestoRepository _presupuestoRepository;
+        private readonly IUnitOfWorkFactory _uowFactory;
 
         public PagoService(
             IPagoRepository pagoRepository,
-            IPresupuestoRepository presupuestoRepository)
+            IPresupuestoRepository presupuestoRepository,
+            IUnitOfWorkFactory uowFactory)
         {
             _pagoRepository = pagoRepository;
             _presupuestoRepository = presupuestoRepository;
+            _uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
         }
 
         public async Task<IEnumerable<PagoDto>> GetAllActiveAsync()
@@ -41,26 +44,46 @@ namespace BudgetManager.Services.Implementations
             if (dto == null)
                 throw new ValidationException("Los datos del pago no pueden ser nulos.");
 
-            var presupuesto = await _presupuestoRepository.GetByIdAsync(dto.IdPresupuesto);
-            if (presupuesto == null)
-                throw new NotFoundException($"El presupuesto ID {dto.IdPresupuesto} no existe o se encuentra inactivo.");
-
-            decimal totalPagadoAnterior = await _pagoRepository.GetTotalPagadoByPresupuestoIdAsync(dto.IdPresupuesto);
-            decimal saldoRestante = presupuesto.MontoTotal - totalPagadoAnterior;
-
-            if (dto.MontoPagado > saldoRestante)
-                throw new BusinessException($"El pago ingresado (${dto.MontoPagado:N2}) supera el saldo pendiente del presupuesto (${saldoRestante:N2}).");
-
-            var pago = new Pago
+            // Operación atómica: la lectura del saldo, su validación y la inserción del pago
+            // corren dentro de UNA transacción compartida (ID-001), de modo que no puede quedar
+            // un saldo negativo si la operación se interrumpe tras validar. La fecha la asigna
+            // el servicio, no la UI (ID-011).
+            await using var uow = _uowFactory.Create();
+            await uow.BeginTransactionAsync();
+            try
             {
-                IdPresupuesto = dto.IdPresupuesto,
-                MontoPagado = dto.MontoPagado,
-                FechaPago = dto.FechaPago,
-                Activo = true
-            };
+                var presupuesto = await _presupuestoRepository.GetByIdAsync(dto.IdPresupuesto, uow.Context);
+                if (presupuesto == null)
+                    throw new NotFoundException($"El presupuesto ID {dto.IdPresupuesto} no existe o se encuentra inactivo.");
 
-            int id = await _pagoRepository.InsertAsync(pago);
-            return id > 0;
+                decimal totalPagadoAnterior = await _pagoRepository.GetTotalPagadoByPresupuestoIdAsync(dto.IdPresupuesto, uow.Context);
+                decimal saldoRestante = presupuesto.MontoTotal - totalPagadoAnterior;
+
+                if (dto.MontoPagado > saldoRestante)
+                    throw new BusinessException($"El pago ingresado (${dto.MontoPagado:N2}) supera el saldo pendiente del presupuesto (${saldoRestante:N2}).");
+
+                var pago = new Pago
+                {
+                    IdPresupuesto = dto.IdPresupuesto,
+                    MontoPagado = dto.MontoPagado,
+                    FechaPago = DateTime.Now,
+                    Activo = true
+                };
+
+                int id = await _pagoRepository.InsertAsync(pago, uow.Context);
+                await uow.CommitAsync();
+                return id > 0;
+            }
+            catch (AppException)
+            {
+                await uow.RollbackAsync();
+                throw;
+            }
+            catch (Exception ex)
+            {
+                await uow.RollbackAsync();
+                throw new BusinessException($"Error al registrar el pago del presupuesto ID {dto.IdPresupuesto}.", ex);
+            }
         }
 
         public async Task<IEnumerable<ReporteIngresoDto>> GetReporteIngresosAsync(int mes, int anio)
