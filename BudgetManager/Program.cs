@@ -92,18 +92,22 @@ public static class Program
             // Registrar el capturador global de excepciones centralizado
             GlobalExceptionHandler.GlobalExceptionHandler.Attach();
 
-        // Registrar el resolvedor de fuentes para PdfSharp 6 en Windows
-        PdfSharp.Fonts.GlobalFontSettings.FontResolver = new WindowsFontResolver();
-        
-        // Cargar precios de aranceles editados (aranceles.json) antes de armar la UI,
-        // para que el autocompletado y la sugerencia de monto usen los precios vigentes.
-        CatalogoTratamientos.CargarOverrides();
-        // Inicializar Entity Framework Core: Migrate() crea la base de datos SQLite si no
-        // existe (instalacion fresca) y aplica migraciones pendientes. NO se usa CanConnect()
-        // antes: en SQLite, sobre una BD nueva inexistente CanConnect() devuelve false y la
-        // app cerraria con un error enganoso en la primera ejecucion. Migrate() crea el archivo.
-        try
-        {
+            // Registrar el resolvedor de fuentes para PdfSharp 6 en Windows
+            PdfSharp.Fonts.GlobalFontSettings.FontResolver = new WindowsFontResolver();
+
+            // Cargar precios de aranceles editados (aranceles.json) antes de armar la UI,
+            // para que el autocompletado y la sugerencia de monto usen los precios vigentes.
+            CatalogoTratamientos.CargarOverrides();
+
+            // ID-006: crear las carpetas de trabajo (DB, logs, backups) antes de Migrate().
+            // Si %LocalAppData%/DentiPlan no existe o no se puede crear, el mensaje al usuario
+            // (abajo) muestra AppPaths.DatabasePath real, no vacia.
+            AppPaths.EnsureDirectories();
+
+            // Inicializar Entity Framework Core: Migrate() crea la base de datos SQLite si no
+            // existe (instalacion fresca) y aplica migraciones pendientes. NO se usa CanConnect()
+            // antes: en SQLite, sobre una BD nueva inexistente CanConnect() devuelve false y la
+            // app cerraria con un error enganoso en la primera ejecucion. Migrate() crea el archivo.
             using (var context = new BudgetDbContext())
             {
                 context.Database.Migrate();
@@ -122,6 +126,12 @@ public static class Program
                 System.Windows.MessageBoxButton.OK,
                 System.Windows.MessageBoxImage.Error);
             return;
+        }
+        finally
+        {
+            // ID-005: liberar el mutex de instancia unica al cerrar la app (normal o por error).
+            try { mutexInstancia?.ReleaseMutex(); } catch { /* ignore */ }
+            try { mutexInstancia?.Close(); } catch { /* ignore */ }
         }
 
         // 1. Repositorios
@@ -160,13 +170,6 @@ public static class Program
         var app = new System.Windows.Application();
         var mainWindow = new MainWindow(clienteController, presupuestoController, pagoController, anotacionController, backupService);
         app.Run(mainWindow);
-        }
-        finally
-        {
-            // ID-005: liberar el mutex de instancia unica al cerrar la app.
-            try { mutexInstancia?.ReleaseMutex(); } catch { /* ignore */ }
-            try { mutexInstancia?.Close(); } catch { /* ignore */ }
-        }
     }
 
     /// <summary>
