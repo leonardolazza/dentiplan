@@ -14,7 +14,7 @@ namespace BudgetManager.Services.Interfaces
         Task<int> GuardarPresupuestoAsync(CreatePresupuestoDto dto);
         Task<int> GuardarUnificadoAsync(CreatePresupuestoUnificadoDto dto);
         Task<bool> ActualizarPresupuestoAsync(UpdatePresupuestoDto dto);
-        Task<decimal> ObtenerSaldoRestanteAsync(int idPresupuesto);
+        Task<SaldoPresupuestoDto> ObtenerSaldoRestanteAsync(int idPresupuesto);
         Task<bool> EliminarPresupuestoAsync(int idPresupuesto);
         Task<IEnumerable<CuotaDto>> ObtenerCuotasPorPresupuestoIdAsync(int presupuestoId);
     }

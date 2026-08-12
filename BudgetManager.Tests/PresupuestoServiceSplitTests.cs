@@ -24,11 +24,28 @@ namespace BudgetManager.Tests
         [InlineData(1000.0, 0.0, 1000.0)]       // nada pagado
         [InlineData(1000.0, 400.0, 600.0)]      // pago parcial
         [InlineData(1000.0, 1000.0, 0.0)]       // pagado exacto
-        [InlineData(1000.0, 1200.0, -200.0)]    // pagado de más -> saldo negativo
+        [InlineData(1000.0, 1200.0, 0.0)]       // pagado de más -> pendiente 0 (ID-012: saldo a favor, no negativo)
         [InlineData(0.0, 0.0, 0.0)]             // monto cero
         public void CalcularSaldoPendiente_resta_total_pagado(double total, double pagado, double esperado)
         {
             CalculadoraSaldos.CalcularSaldoPendiente((decimal)total, (decimal)pagado).Should().Be((decimal)esperado);
+        }
+
+        [Fact]
+        public void CalcularSaldo_pago_de_mas_modela_saldo_a_favor()
+        {
+            // ID-012: 150 pagado vs 100 total -> 50 a favor, pendiente 0 (nunca '-X' implicito).
+            var s = CalculadoraSaldos.CalcularSaldo(100m, 150m);
+            s.SaldoPendiente.Should().Be(0m);
+            s.SaldoAFavor.Should().Be(50m);
+        }
+
+        [Fact]
+        public void CalcularSaldo_pendiente_positivo_cuando_pago_parcial()
+        {
+            var s = CalculadoraSaldos.CalcularSaldo(1000m, 400m);
+            s.SaldoPendiente.Should().Be(600m);
+            s.SaldoAFavor.Should().Be(0m);
         }
     }
 
@@ -229,7 +246,9 @@ namespace BudgetManager.Tests
 
             var saldo = await servicio.ObtenerSaldoRestanteAsync(1);
 
-            saldo.Should().Be(600m);
+            saldo.Should().NotBeNull();
+            saldo!.SaldoPendiente.Should().Be(600m);
+            saldo.SaldoAFavor.Should().Be(0m);
         }
 
         [Fact]

@@ -271,16 +271,20 @@ namespace BudgetManager.Tests
         }
 
         [Fact]
-        public async Task RegistrarPagoAsync_monto_supera_saldo_lanza_Business()
+        public async Task RegistrarPagoAsync_monto_supera_saldo_se_acepta_como_saldo_a_favor()
         {
+            // ID-012: un pago mayor al saldo pendiente ya NO se rechaza; se registra y queda
+            // saldo a favor del cliente (modelado explicitamente en SaldoPresupuestoDto).
             var pRepo = new PresupuestoRepoStub();
             pRepo.Seed(new Presupuesto { Id = 1, MontoTotal = 100m, Activo = true });
             var pgRepo = new PagoRepoStub();
             pgRepo.SeedTotalPagado(0); // saldo = 100
             var svc = Build(pRepo, pgRepo);
 
-            await svc.Invoking(async x => await x.RegistrarPagoAsync(new CreatePagoDto { IdPresupuesto = 1, MontoPagado = 150m }))
-                .Should().ThrowAsync<BusinessException>();
+            var ok = await svc.RegistrarPagoAsync(new CreatePagoDto { IdPresupuesto = 1, MontoPagado = 150m });
+
+            ok.Should().BeTrue("el pago de mas se acepta (queda a favor del cliente)");
+            (await pgRepo.GetAllActiveAsync()).Should().HaveCount(1);
         }
 
         [Fact]

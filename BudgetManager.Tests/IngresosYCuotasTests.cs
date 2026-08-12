@@ -192,7 +192,7 @@ namespace BudgetManager.Tests
             public Task<int> GuardarPresupuestoAsync(CreatePresupuestoDto dto) => Task.FromResult(0);
             public Task<int> GuardarUnificadoAsync(CreatePresupuestoUnificadoDto dto) => Task.FromResult(0);
             public Task<bool> ActualizarPresupuestoAsync(UpdatePresupuestoDto dto) => Task.FromResult(true);
-            public Task<decimal> ObtenerSaldoRestanteAsync(int id) => Task.FromResult(0m);
+            public Task<SaldoPresupuestoDto> ObtenerSaldoRestanteAsync(int id) => Task.FromResult(new SaldoPresupuestoDto());
             public Task<bool> EliminarPresupuestoAsync(int id) => Task.FromResult(true);
             public Task<IEnumerable<CuotaDto>> ObtenerCuotasPorPresupuestoIdAsync(int id) => Task.FromResult(Enumerable.Empty<CuotaDto>());
 

@@ -59,7 +59,9 @@ namespace BudgetManager.Coordinadores
                 : new List<CuotaDto>();
 
             var saldoRes = await _presupuestoController.ObtenerSaldoRestanteAsync(id);
-            decimal saldo = (saldoRes != null && saldoRes.Success) ? saldoRes.Data : 0;
+            decimal saldo = (saldoRes != null && saldoRes.Success && saldoRes.Data != null)
+                ? saldoRes.Data.SaldoPendiente
+                : 0;
 
             _view.CargarPresupuesto(p, cliente, cuotas, saldo);
             await RecargarAnotacionesAsync();

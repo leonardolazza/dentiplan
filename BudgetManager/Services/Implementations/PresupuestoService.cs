@@ -227,7 +227,7 @@ namespace BudgetManager.Services.Implementations
             }
         }
 
-        public async Task<decimal> ObtenerSaldoRestanteAsync(int idPresupuesto)
+        public async Task<SaldoPresupuestoDto> ObtenerSaldoRestanteAsync(int idPresupuesto)
         {
             if (idPresupuesto <= 0)
                 throw new ValidationException("ID de presupuesto inválido.");
@@ -237,7 +237,7 @@ namespace BudgetManager.Services.Implementations
                 throw new NotFoundException($"El presupuesto ID {idPresupuesto} no existe.");
 
             decimal totalPagado = await _pagoRepository.GetTotalPagadoByPresupuestoIdAsync(idPresupuesto);
-            return CalculadoraSaldos.CalcularSaldoPendiente(presupuesto.MontoTotal, totalPagado);
+            return CalculadoraSaldos.CalcularSaldo(presupuesto.MontoTotal, totalPagado);
         }
 
         public async Task<bool> EliminarPresupuestoAsync(int idPresupuesto)

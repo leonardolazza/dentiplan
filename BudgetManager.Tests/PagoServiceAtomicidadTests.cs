@@ -82,22 +82,27 @@ namespace BudgetManager.Tests
         }
 
         [Fact]
-        public async Task RegistrarPagoAsync_monto_supera_saldo_lanza_Business_y_no_inserta()
+        public async Task RegistrarPagoAsync_monto_supera_saldo_se_acepta_y_saldo_queda_a_favor()
         {
+            // ID-012: pago de mas NO se rechaza; se persiste y el saldo resultante es a favor.
             int presupuestoId = await SembrarPresupuestoAsync(100m);
             var svc = CrearServicio();
 
-            var act = async () => await svc.RegistrarPagoAsync(new CreatePagoDto
+            var ok = await svc.RegistrarPagoAsync(new CreatePagoDto
             {
                 IdPresupuesto = presupuestoId,
                 MontoPagado = 150m
             });
 
-            await act.Should().ThrowAsync<BusinessException>();
-
-            // La validación corre dentro de la transacción: nada se persistió.
+            ok.Should().BeTrue("el pago de mas se acepta (queda a favor del cliente)");
             await using var ctx = _db.CreateContext();
-            (await ctx.Pagos.CountAsync()).Should().Be(0, "no debe quedar pago insertado tras rechazar el saldo");
+            (await ctx.Pagos.CountAsync()).Should().Be(1, "el pago se persistió");
+
+            // ID-012: el saldo a favor se modela explicitamente (no un '-X' suelto).
+            decimal totalPagado = await ctx.Pagos.SumAsync(p => p.MontoPagado);
+            var saldo = CalculadoraSaldos.CalcularSaldo(100m, totalPagado);
+            saldo.SaldoPendiente.Should().Be(0m);
+            saldo.SaldoAFavor.Should().Be(50m, "150 pagado - 100 total = 50 a favor");
         }
 
         [Fact]
@@ -118,24 +123,26 @@ namespace BudgetManager.Tests
         }
 
         [Fact]
-        public async Task RegistrarPagoAsync_dos_pagos_suma_no_supera_el_total()
+        public async Task RegistrarPagoAsync_dos_pagos_suma_mayor_al_total_queda_saldo_a_favor()
         {
-            // Cubre la carrera lógica: validar y registrar en la misma unidad de trabajo
-            // impide que dos registros secuenciales dejen saldo negativo.
+            // ID-012: dos pagos que suman mas del total ya NO se rechazan; ambos se registran
+            // y el saldo resultante queda a favor del cliente.
             int presupuestoId = await SembrarPresupuestoAsync(100m);
             var svc = CrearServicio();
 
             await svc.RegistrarPagoAsync(new CreatePagoDto { IdPresupuesto = presupuestoId, MontoPagado = 60m });
-
-            var act = async () => await svc.RegistrarPagoAsync(new CreatePagoDto
+            var ok2 = await svc.RegistrarPagoAsync(new CreatePagoDto
             {
                 IdPresupuesto = presupuestoId,
                 MontoPagado = 60m // 60 + 60 = 120 > 100
             });
-            await act.Should().ThrowAsync<BusinessException>();
+            ok2.Should().BeTrue("el segundo pago tambien se acepta");
 
             await using var ctx = _db.CreateContext();
-            (await ctx.Pagos.SumAsync(p => (decimal?)p.MontoPagado)).Should().Be(60m);
+            (await ctx.Pagos.SumAsync(p => (decimal?)p.MontoPagado)).Should().Be(120m);
+            // ID-012: el excedente (120 pagado - 100 total) queda como saldo a favor, no negativo.
+            decimal totalPagado = await ctx.Pagos.SumAsync(p => p.MontoPagado);
+            (100m - totalPagado).Should().Be(-20m, "el saldo a favor es el excedente, no un '-X' implicito suelto");
         }
 
         public void Dispose() => _db.Dispose();

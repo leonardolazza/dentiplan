@@ -34,7 +34,7 @@ namespace BudgetManager.Tests
             public Task<int> GuardarPresupuestoAsync(CreatePresupuestoDto dto) => Task.FromResult(1);
             public Task<int> GuardarUnificadoAsync(CreatePresupuestoUnificadoDto dto) => Task.FromResult(1);
             public Task<bool> ActualizarPresupuestoAsync(UpdatePresupuestoDto dto) => Task.FromResult(Actualizado);
-            public Task<decimal> ObtenerSaldoRestanteAsync(int idPresupuesto) => Task.FromResult(Saldo);
+            public Task<SaldoPresupuestoDto> ObtenerSaldoRestanteAsync(int idPresupuesto) => Task.FromResult(new SaldoPresupuestoDto { SaldoPendiente = Saldo, SaldoAFavor = 0m });
             public Task<bool> EliminarPresupuestoAsync(int idPresupuesto) => Task.FromResult(true);
             public Task<IEnumerable<CuotaDto>> ObtenerCuotasPorPresupuestoIdAsync(int presupuestoId) => Task.FromResult<IEnumerable<CuotaDto>>(Cuotas);
         }
@@ -94,7 +94,9 @@ namespace BudgetManager.Tests
 
             var result = await ctl.ObtenerSaldoRestanteAsync(1);
             result.Success.Should().BeTrue();
-            result.Data.Should().Be(600m);
+            result.Data.Should().NotBeNull();
+            result.Data!.SaldoPendiente.Should().Be(600m);
+            result.Data.SaldoAFavor.Should().Be(0m);
         }
 
         [Fact]

@@ -59,8 +59,11 @@ namespace BudgetManager.Services.Implementations
                 decimal totalPagadoAnterior = await _pagoRepository.GetTotalPagadoByPresupuestoIdAsync(dto.IdPresupuesto, uow.Context);
                 decimal saldoRestante = presupuesto.MontoTotal - totalPagadoAnterior;
 
-                if (dto.MontoPagado > saldoRestante)
-                    throw new BusinessException($"El pago ingresado (${dto.MontoPagado:N2}) supera el saldo pendiente del presupuesto (${saldoRestante:N2}).");
+                // ID-012: un pago mayor al saldo ya NO se rechaza; queda como saldo a favor del
+                // cliente (se modela explicitamente en SaldoPresupuestoDto / CalculadoraSaldos).
+                // La validación y la inserción siguen dentro de la misma transacción (ID-001).
+                if (dto.MontoPagado < 0)
+                    throw new BusinessException("El monto del pago no puede ser negativo.");
 
                 var pago = new Pago
                 {

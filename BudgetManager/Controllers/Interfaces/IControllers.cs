@@ -14,7 +14,7 @@ namespace BudgetManager.Controllers.Interfaces
         Task<OperationResult<int>> GuardarUnificadoAsync(CreatePresupuestoUnificadoDto dto);
         Task<OperationResult<PresupuestoDto?>> GetByIdAsync(int id);
         Task<OperationResult<IEnumerable<CuotaDto>>> ObtenerCuotasPorPresupuestoIdAsync(int presupuestoId);
-        Task<OperationResult<decimal>> ObtenerSaldoRestanteAsync(int idPresupuesto);
+        Task<OperationResult<SaldoPresupuestoDto>> ObtenerSaldoRestanteAsync(int idPresupuesto);
         Task<OperationResult<bool>> ActualizarUnificadoAsync(UpdatePresupuestoDto dto);
         Task<OperationResult<IEnumerable<PresupuestoDetalleDto>>> GetByClienteIdAsync(int clienteId);
     }

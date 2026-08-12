@@ -150,21 +150,21 @@ namespace BudgetManager.Controllers
             }
         }
 
-        public async Task<OperationResult<decimal>> ObtenerSaldoRestanteAsync(int idPresupuesto)
+        public async Task<OperationResult<SaldoPresupuestoDto>> ObtenerSaldoRestanteAsync(int idPresupuesto)
         {
             try
             {
-                if (idPresupuesto <= 0) return OperationResult<decimal>.Fail("ID inválido.");
-                decimal saldo = await _presupuestoService.ObtenerSaldoRestanteAsync(idPresupuesto);
-                return OperationResult<decimal>.Ok(saldo);
+                if (idPresupuesto <= 0) return OperationResult<SaldoPresupuestoDto>.Fail("ID inválido.");
+                var saldo = await _presupuestoService.ObtenerSaldoRestanteAsync(idPresupuesto);
+                return OperationResult<SaldoPresupuestoDto>.Ok(saldo);
             }
             catch (AppException appEx)
             {
-                return OperationResult<decimal>.Fail(appEx.Message);
+                return OperationResult<SaldoPresupuestoDto>.Fail(appEx.Message);
             }
             catch (Exception ex)
             {
-                return OperationResult<decimal>.Fail($"Error al obtener saldo restante: {ex.Message}");
+                return OperationResult<SaldoPresupuestoDto>.Fail($"Error al obtener saldo restante: {ex.Message}");
             }
         }
 
