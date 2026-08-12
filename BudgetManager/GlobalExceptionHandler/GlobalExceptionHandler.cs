@@ -53,6 +53,12 @@ namespace BudgetManager.GlobalExceptionHandler
             e.SetObserved();
         }
 
+        /// <summary>
+        /// Registra una excepción en logs/error.log. Método público para que helpers de UI
+        /// (p.ej. SafeAsync) puedan dejar traza sin depender del dispatcher global.
+        /// </summary>
+        public static void RegistrarLogPublico(Exception ex, string origen) => RegistrarLog(ex, origen);
+
         private static void ManejarExcepcionGlobal(Exception ex, string origen)
         {
             string mensaje = ex is BudgetManager.Exceptions.AppException appEx

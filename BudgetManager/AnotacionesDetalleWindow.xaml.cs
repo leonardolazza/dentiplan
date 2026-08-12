@@ -35,7 +35,7 @@ namespace BudgetManager
 
         private async void AnotacionesDetalleWindow_Loaded(object sender, RoutedEventArgs e)
         {
-            await CargarAnotacionesAsync();
+            await Helpers.SafeAsync.RunAsync(CargarAnotacionesAsync);
         }
 
         private async Task CargarAnotacionesAsync()
@@ -84,15 +84,15 @@ namespace BudgetManager
                 return;
             }
 
-            var dto = new CreateAnotacionDto
+            await Helpers.SafeAsync.RunAsync(async () =>
             {
-                IdCliente = _clienteId,
-                Texto = texto,
-                FechaRegistro = DateTime.Now
-            };
+                var dto = new CreateAnotacionDto
+                {
+                    IdCliente = _clienteId,
+                    Texto = texto,
+                    FechaRegistro = DateTime.Now
+                };
 
-            try
-            {
                 var res = await _anotacionController.AgregarAnotacionAsync(dto);
                 if (res != null && res.Success)
                 {
@@ -106,11 +106,7 @@ namespace BudgetManager
                         : (res?.Message ?? "No se pudo agregar la anotación.");
                     MessageBox.Show(mensaje, "Validación / Error", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Error al agregar la anotación: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
+            }, "Anotaciones");
         }
 
         private void BtnCerrar_Click(object sender, RoutedEventArgs e)

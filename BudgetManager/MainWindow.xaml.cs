@@ -36,6 +36,7 @@ namespace BudgetManager
         private int _currentEditBudgetId = -1;
         private string _originalEditDni = string.Empty;
         private bool _alertsDismissed = false;
+        private bool _cerrandoPorBackup = false;
 
         // Lista local de la página actual para filtrado en memoria
         private IEnumerable<PresupuestoDetalleDto> _listadoGeneral = new List<PresupuestoDetalleDto>();
@@ -82,7 +83,7 @@ namespace BudgetManager
 
         private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
-            await _presupuestoCoordinator.CargarInicialAsync();
+            await Helpers.SafeAsync.RunAsync(() => _presupuestoCoordinator.CargarInicialAsync());
         }
 
         // ===================================================================
@@ -116,13 +117,13 @@ namespace BudgetManager
 
         private void TxtPagoBuscar_TextChanged(object sender, TextChangedEventArgs e) => AplicarFiltro();
 
-        private async void BtnPaginaAnterior_Click(object sender, RoutedEventArgs e) => await _presupuestoCoordinator.IrPaginaAnteriorAsync();
-        private async void BtnPaginaSiguiente_Click(object sender, RoutedEventArgs e) => await _presupuestoCoordinator.IrPaginaSiguienteAsync();
+        private async void BtnPaginaAnterior_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _presupuestoCoordinator.IrPaginaAnteriorAsync());
+        private async void BtnPaginaSiguiente_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _presupuestoCoordinator.IrPaginaSiguienteAsync());
 
         private async void CmbPageSize_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (cmbPageSize?.SelectedItem is ComboBoxItem item && int.TryParse(item.Content?.ToString(), out int newSize))
-                await _presupuestoCoordinator.CambiarTamanoPaginaAsync(newSize);
+                await Helpers.SafeAsync.RunAsync(() => _presupuestoCoordinator.CambiarTamanoPaginaAsync(newSize));
         }
 
         private async void BtnHistoriaPaciente_Click(object sender, RoutedEventArgs e)
@@ -189,15 +190,32 @@ namespace BudgetManager
 
         private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
         {
-            // Backup automático al cerrar (fire-and-forget, no bloquea el cierre).
+            // Backup automático al cerrar: lo hacemos ANTES de cerrar para no perder datos.
+            // Cancelamos el cierre, esperamos el backup (fuera del hilo UI) y recién cerramos.
+            if (_cerrandoPorBackup) return;
+            _cerrandoPorBackup = true;
+            e.Cancel = true;
+
             _ = Task.Run(async () =>
             {
-                try { await _backupService.BackupNowAsync(); }
-                catch { /* el cierre no debe fallar por un error de backup */ }
+                try
+                {
+                    await _backupService.BackupNowAsync();
+                }
+                catch (Exception ex)
+                {
+                    // El cierre no debe fallar por un error de backup, pero sí dejamos traza.
+                    try { GlobalExceptionHandler.GlobalExceptionHandler.RegistrarLogPublico(ex, "BackupCierre"); } catch { }
+                }
+                finally
+                {
+                    // Volver al hilo UI para cerrar la ventana de forma segura.
+                    Dispatcher.Invoke(() => Close());
+                }
             });
         }
 
-        private async void BtnGuardarUnificado_Click(object sender, RoutedEventArgs e) => await _presupuestoCoordinator.GuardarUnificadoAsync();
+        private async void BtnGuardarUnificado_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _presupuestoCoordinator.GuardarUnificadoAsync());
 
         private void DgvPresupuestos_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
@@ -216,11 +234,11 @@ namespace BudgetManager
             lblEditDniWarning.Visibility = (txtEditDni.Text?.Trim() != (_originalEditDni ?? string.Empty)) ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private async void BtnGuardarEdicion_Click(object sender, RoutedEventArgs e) => await _editorCoordinator.GuardarEdicionAsync();
+        private async void BtnGuardarEdicion_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.GuardarEdicionAsync());
         private void BtnCancelarEdicion_Click(object sender, RoutedEventArgs e) => _editorCoordinator.CancelarEdicion();
-        private async void BtnEliminarCliente_Click(object sender, RoutedEventArgs e) => await _editorCoordinator.EliminarClienteAsync();
-        private async void BtnEditRegistrarPago_Click(object sender, RoutedEventArgs e) => await _editorCoordinator.RegistrarPagoAsync();
-        private async void BtnEditAgregarAnotacion_Click(object sender, RoutedEventArgs e) => await _editorCoordinator.AgregarAnotacionAsync();
+        private async void BtnEliminarCliente_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.EliminarClienteAsync());
+        private async void BtnEditRegistrarPago_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.RegistrarPagoAsync());
+        private async void BtnEditAgregarAnotacion_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.AgregarAnotacionAsync());
 
         private void BtnVerAnotacionesDetalle_Click(object sender, RoutedEventArgs e)
         {
@@ -239,7 +257,7 @@ namespace BudgetManager
             ventana.ShowDialog();
         }
 
-        private async void BtnExportarPdf_Click(object sender, RoutedEventArgs e) => await _editorCoordinator.ExportarPdfAsync();
+        private async void BtnExportarPdf_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.ExportarPdfAsync());
 
         private void BtnEditarAranceles_Click(object sender, RoutedEventArgs e)
         {
