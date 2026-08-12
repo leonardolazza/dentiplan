@@ -42,11 +42,23 @@ namespace BudgetManager.Helpers
             {
                 var idx = t.LastIndexOf('.');
                 var despues = t.Length - idx - 1;
-                bool esMiles = despues == 3 && idx > 0; // "500.000" -> miles; "2500.30" -> decimal
+
+                // 1 o 2 decimales tras el punto: decimal legacy válido (p.ej. "2500.3", "1234.56").
+                if (despues == 1 || despues == 2)
+                {
+                    if (decimal.TryParse(t, NumberStyles.Any, CultureInfo.InvariantCulture, out var dd))
+                        return dd;
+                    return 0m;
+                }
+
+                // 3 decimales: solo es separador de miles si el grupo entero a la izquierda tiene
+                // una longitud válida para miles en es-AR (1, 3, 6, 9... dígitos). "123.456" o
+                // "1.234" son miles; "1234.567" (4 enteros) NO, es un decimal de 3 dígitos -> inválido.
+                bool esMiles = despues == 3 && (idx == 1 || idx % 3 == 0);
                 if (esMiles && decimal.TryParse(t.Replace(".", ""), NumberStyles.Any, CultureInfo.InvariantCulture, out var dm))
                     return dm;
-                if (decimal.TryParse(t, NumberStyles.Any, CultureInfo.InvariantCulture, out var dd))
-                    return dd;
+
+                // 3 decimales sin agrupación de miles, o >3 decimales: monto inválido -> rechazar.
                 return 0m;
             }
 
