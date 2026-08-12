@@ -40,7 +40,9 @@ namespace BudgetManager.Helpers
                     : $"Ocurrió un error inesperado: {ex.Message}";
                 try
                 {
-                    MessageBox.Show(mensaje, titulo, MessageBoxButton.OK, MessageBoxImage.Error);
+                    // Solo mostramos diálogo si hay una app WPF corriendo (en tests headless no hay UI).
+                    if (Application.Current != null)
+                        MessageBox.Show(mensaje, titulo, MessageBoxButton.OK, MessageBoxImage.Error);
                 }
                 catch
                 {

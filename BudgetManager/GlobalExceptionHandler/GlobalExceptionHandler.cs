@@ -75,7 +75,9 @@ namespace BudgetManager.GlobalExceptionHandler
             {
                 // Excepción de dominio: el controlador ya la convirtió en OperationResult con
                 // mensaje amigable. Si llega aquí (escapó por un async void), la informamos y nada más.
-                MessageBox.Show(appEx.Message, "Aviso", MessageBoxButton.OK, MessageBoxImage.Warning);
+                // Solo mostramos diálogo si hay una app WPF corriendo (en tests headless no hay UI).
+                if (Application.Current != null)
+                    MessageBox.Show(appEx.Message, "Aviso", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -86,6 +88,9 @@ namespace BudgetManager.GlobalExceptionHandler
 
             try
             {
+                // Solo ofrecemos reinicio si hay una app WPF corriendo; en tests headless no hay UI.
+                if (Application.Current == null) return;
+
                 var reintentar = MessageBox.Show(
                     $"Ocurrió un error inesperado ({origen}). Se recomienda reiniciar la aplicación para evitar datos inconsistentes.\n\n¿Desea reiniciar ahora?",
                     "Error inesperado",
