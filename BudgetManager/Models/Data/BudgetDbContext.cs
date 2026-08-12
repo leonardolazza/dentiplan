@@ -199,35 +199,39 @@ namespace BudgetManager.Models.Data
         {
             if (clienteId <= 0) return;
 
-            var presupuestos = Presupuestos.Where(p => p.IdCliente == clienteId).ToList();
-            foreach (var pres in presupuestos)
+            // ID-009: sin materializar entidades. ExecuteUpdate aplica el UPDATE directo en la BD
+            // solo a las filas Activas (las ya inactivas quedan intactas).
+            // 1) Presupuestos activos del cliente -> inactivos.
+            var presupuestosActivosIds = Presupuestos
+                .Where(p => p.IdCliente == clienteId && p.Activo)
+                .Select(p => p.Id)
+                .ToList();
+
+            Presupuestos.Where(p => p.IdCliente == clienteId && p.Activo)
+                .ExecuteUpdate(p => p.SetProperty(x => x.Activo, false));
+
+            // 2) Cuotas y Pagos de esos presupuestos activos -> inactivos.
+            if (presupuestosActivosIds.Count > 0)
             {
-                pres.Activo = false;
-                SoftDeletePresupuestoChildren(pres.Id);
+                Cuotas.Where(c => presupuestosActivosIds.Contains(c.IdPresupuesto) && c.Activo)
+                    .ExecuteUpdate(c => c.SetProperty(x => x.Activo, false));
+                Pagos.Where(p => presupuestosActivosIds.Contains(p.IdPresupuesto) && p.Activo)
+                    .ExecuteUpdate(p => p.SetProperty(x => x.Activo, false));
             }
 
-            var anotaciones = Anotaciones.Where(a => a.IdCliente == clienteId).ToList();
-            foreach (var note in anotaciones)
-            {
-                note.Activo = false;
-            }
+            // 3) Anotaciones activas del cliente -> inactivas.
+            Anotaciones.Where(a => a.IdCliente == clienteId && a.Activo)
+                .ExecuteUpdate(a => a.SetProperty(x => x.Activo, false));
         }
 
         private void SoftDeletePresupuestoChildren(int presupuestoId)
         {
             if (presupuestoId <= 0) return;
 
-            var cuotas = Cuotas.Where(c => c.IdPresupuesto == presupuestoId).ToList();
-            foreach (var cuota in cuotas)
-            {
-                cuota.Activo = false;
-            }
-
-            var pagos = Pagos.Where(p => p.IdPresupuesto == presupuestoId).ToList();
-            foreach (var pago in pagos)
-            {
-                pago.Activo = false;
-            }
+            Cuotas.Where(c => c.IdPresupuesto == presupuestoId && c.Activo)
+                .ExecuteUpdate(c => c.SetProperty(x => x.Activo, false));
+            Pagos.Where(p => p.IdPresupuesto == presupuestoId && p.Activo)
+                .ExecuteUpdate(p => p.SetProperty(x => x.Activo, false));
         }
     }
 }
