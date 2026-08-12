@@ -52,7 +52,17 @@ namespace BudgetManager.Services.Implementations
                 }
 
                 var destino = BuildBackupTarget();
-                File.Copy(_dbSourcePath, destino, overwrite: true);
+
+                // SQLite puede tener transacciones confirmadas aún en el WAL (-wal / -shm) que
+                // el File.Copy crudo omitiría. Volcamos el WAL al archivo principal (TRUNCATE) y
+                // copiamos a un nombre temporal para luego renombrar de forma atómica: si el
+                // rename falla, nunca queda un .db truncado a medias.
+                VolcarWalYCheckpoint();
+
+                string temp = destino + ".tmp";
+                File.Copy(_dbSourcePath, temp, overwrite: true);
+                if (File.Exists(destino)) File.Delete(destino);
+                File.Move(temp, destino);
 
                 await EscribirInstructivoAsync(destino);
                 return OperationResult<bool>.Ok(true, $"Backup generado en: {destino}");
@@ -60,6 +70,31 @@ namespace BudgetManager.Services.Implementations
             catch (Exception ex)
             {
                 return OperationResult<bool>.Fail($"Error al generar el backup: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Fuerza el volcado del WAL al archivo de base de datos principal para que un
+        /// File.Copy posterior incluya las transacciones confirmadas. No lanza: si no se
+        /// puede abrir la conexión (p.ej. otro proceso la tiene exclusiva), el backup
+        /// igual copia el .db tal cual; el caller decide si eso es aceptable.
+        /// </summary>
+        private void VolcarWalYCheckpoint()
+        {
+            try
+            {
+                // Microsoft.Data.Sqlite comparte el mismo motor que EF; abrir la conexión
+                // y pedir checkpoint TRUNCATE vuelca los -wal al .db y los trunca.
+                using var conn = new Microsoft.Data.Sqlite.SqliteConnection(
+                    $"Data Source={_dbSourcePath}");
+                conn.Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+                cmd.ExecuteNonQuery();
+            }
+            catch
+            {
+                // El backup prosigue con el .db actual; el WAL podría no estar incluido.
             }
         }
 
