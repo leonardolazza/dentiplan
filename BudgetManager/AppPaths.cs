@@ -20,6 +20,13 @@ namespace BudgetManager
         public static string RepErrorPath => Path.Combine(LogsDir, "rep_err.txt");
 
         public static string ArancelesJson => Path.Combine(BaseDir, "aranceles.json");
+        /// <summary>
+        /// Ruta de respaldo de aranceles.json en el perfil del usuario (%LocalAppData%\DentiPlan).
+        /// Se usa cuando la ruta junto al ejecutable no es escribible (p.ej. la app instalada en
+        /// C:\Program Files, donde el usuario común no tiene permiso de escritura). Siempre es
+        /// escribible, por lo que garantiza que los aranceles editados se persistan.
+        /// </summary>
+        public static string ArancelesJsonUsuario => Path.Combine(DatabaseDir, "aranceles.json");
         public static string AppSettingsPath => Path.Combine(BaseDir, "appsettings.json");
 
         /// <summary>

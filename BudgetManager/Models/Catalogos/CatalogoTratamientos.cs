@@ -302,38 +302,59 @@ namespace BudgetManager.Models.Catalogos
         /// Carga los overrides desde aranceles.json. Si el archivo no existe o falla el parseo,
         /// se deja Overrides vacío (todos usan el arancel base) y se registra la causa en
         /// logs/error.log (ID-020) para no tragar la excepción en silencio. No lanza excepciones.
+        /// <summary>
+        /// Carga los overrides desde aranceles.json. Orden de resolución (ID-021 + fix cliente):
+        /// primero el archivo junto al ejecutable (portable, source of truth); si no existe o no
+        /// se puede leer, el respaldo en el perfil del usuario (%LocalAppData%\DentiPlan, siempre
+        /// escribible). Si ambos fallan, Overrides queda vacío (precios base) y se registra el
+        /// motivo en logs/error.log (ID-020) en lugar de tragar la excepción. No lanza.
         /// </summary>
         public static void CargarOverrides(string? ruta = null)
         {
             Overrides.Clear();
-            var path = ruta ?? RutaOverrides;
-            try
+            var candidatos = new List<string>();
+            if (ruta != null) candidatos.Add(ruta);
+            else
             {
-                if (!File.Exists(path)) return;
-
-                var json = File.ReadAllText(path);
-                var leido = JsonSerializer.Deserialize<Dictionary<string, decimal>>(json);
-                if (leido == null) return;
-
-                foreach (var kv in leido)
-                    if (!string.IsNullOrWhiteSpace(kv.Key))
-                        Overrides[kv.Key.Trim()] = kv.Value;
+                candidatos.Add(RutaOverrides);                       // junto al exe (portable)
+                candidatos.Add(AppPaths.ArancelesJsonUsuario);       // perfil del usuario (fallback)
             }
-            catch (Exception ex)
+
+            foreach (var path in candidatos)
             {
-                // ID-020: dejar traza (ruta + motivo) en lugar de ignorar en silencio.
-                // Overrides ya quedó vacío -> fallback a precios base, pero con evidencia.
-                GlobalExceptionHandler.GlobalExceptionHandler.RegistrarLogPublico(
-                    new InvalidOperationException(
-                        $"No se pudieron cargar los overrides de aranceles desde '{path}'. " +
-                        $"Se usarán los precios base. Motivo: {ex.Message}", ex),
-                    "CatalogoTratamientos");
+                try
+                {
+                    if (!File.Exists(path)) continue;
+
+                    var json = File.ReadAllText(path);
+                    var leido = JsonSerializer.Deserialize<Dictionary<string, decimal>>(json);
+                    if (leido == null) continue;
+
+                    foreach (var kv in leido)
+                        if (!string.IsNullOrWhiteSpace(kv.Key))
+                            Overrides[kv.Key.Trim()] = kv.Value;
+                    return; // éxito: el primero que lee válido gana
+                }
+                catch (Exception ex)
+                {
+                    // ID-020: dejar traza (ruta + motivo) en lugar de ignorar en silencio.
+                    // Overrides ya quedó vacío -> fallback a precios base, pero con evidencia.
+                    GlobalExceptionHandler.GlobalExceptionHandler.RegistrarLogPublico(
+                        new InvalidOperationException(
+                            $"No se pudieron cargar los overrides de aranceles desde '{path}'. " +
+                            $"Se usarán los precios base. Motivo: {ex.Message}", ex),
+                        "CatalogoTratamientos");
+                }
             }
         }
 
         /// <summary>
         /// Persiste los overrides indicados en aranceles.json. Si no hay ninguno editado,
         /// escribe un objeto vacío (para que la próxima carga sea determinista).
+        /// Orden de escritura (fix cliente): intenta la ruta indicada (junto al exe, portable);
+        /// si falla por permisos (p.ej. app en C:\Program Files, solo-lectura para el usuario
+        /// común), hace fallback a %LocalAppData%\DentiPlan\aranceles.json, que SIEMPRE es
+        /// escribible. Así el cliente nunca pierde sus aranceles editados ni la app crashea.
         /// </summary>
         public static void GuardarOverrides(Dictionary<string, decimal> overrides, string? ruta = null)
         {
@@ -344,9 +365,38 @@ namespace BudgetManager.Models.Catalogos
                 GuardarOverridesHook(path);
                 return;
             }
-            var json = JsonSerializer.Serialize(overrides,
-                new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(path, json);
+            try
+            {
+                var json = JsonSerializer.Serialize(overrides,
+                    new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(path, json);
+            }
+            catch (Exception ex)
+            {
+                // Fallback: la ruta pedida no es escribible (p.ej. app en C:\Program Files,
+                // solo-lectura para el usuario común). Usar el perfil del usuario, que SIEMPRE
+                // es escribible, para no perder los aranceles editados ni crashear la app.
+                try
+                {
+                    var perfil = AppPaths.ArancelesJsonUsuario;
+                    Directory.CreateDirectory(AppPaths.DatabaseDir);
+                    var json = JsonSerializer.Serialize(overrides,
+                        new JsonSerializerOptions { WriteIndented = true });
+                    File.WriteAllText(perfil, json);
+                    return;
+                }
+                catch (Exception exPerfil)
+                {
+                    // Ni la ruta pedida ni el perfil: registrar para diagnóstico y relanzar para
+                    // que el caller (EditorArancelesWindow) informe al usuario sin crashear.
+                    GlobalExceptionHandler.GlobalExceptionHandler.RegistrarLogPublico(
+                        new InvalidOperationException(
+                            $"No se pudo guardar aranceles.json ni en '{path}' ni en el perfil. " +
+                            $"Motivo perfil: {exPerfil.Message}. Motivo original: {ex.Message}", ex),
+                        "CatalogoTratamientos");
+                    throw;
+                }
+            }
         }
     }
 }

@@ -80,41 +80,53 @@ namespace BudgetManager
 
         private void BtnGuardar_Click(object sender, RoutedEventArgs e)
         {
-            // a) Validar precios no negativos antes de aceptar.
-            if (TienePreciosNegativos())
-            {
-                MostrarAviso(
-                    "Hay precios negativos. Corríjalos antes de guardar.",
-                    "No se puede guardar", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            // b) Construir los overrides en una variable local (NO mutar el diccionario global
-            // compartido hasta confirmar que la escritura fue exitosa).
-            var nuevos = CalcularOverrides();
-
-            // c) Persistir. Si la escritura falla (IO), el global NO se toca: memoria y disco
-            // siguen coherentes (ID-018). Solo se vuelca al global tras confirmar el éxito.
+            // Handler blindado: CUALQUIER excepción (incluido el volcado al global o un
+            // MessageBox en entorno degradado) se captura aquí y se informa al usuario SIN
+            // propagar al GlobalExceptionHandler, que de otro modo ofrece "reiniciar" y cierra
+            // la app (el bug reportado: "guardar cierra el gestor automáticamente").
             try
             {
+                // a) Validar precios no negativos antes de aceptar.
+                if (TienePreciosNegativos())
+                {
+                    MostrarAviso(
+                        "Hay precios negativos. Corríjalos antes de guardar.",
+                        "No se puede guardar", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                // b) Construir los overrides en una variable local (NO mutar el diccionario global
+                // compartido hasta confirmar que la escritura fue exitosa).
+                var nuevos = CalcularOverrides();
+
+                // c) Persistir. Si la escritura falla (IO/permisos en Program Files), GuardarOverrides
+                // hace fallback a %LocalAppData% (siempre escribible). Si aun así fallara, se lanza
+                // y lo capturamos abajo sin cerrar la app.
                 CatalogoTratamientos.GuardarOverrides(nuevos);
+
+                // Escritura OK: volcar al diccionario global compartido.
+                CatalogoTratamientos.Overrides.Clear();
+                foreach (var kv in nuevos)
+                    CatalogoTratamientos.Overrides[kv.Key] = kv.Value;
+
+                MostrarAviso(
+                    $"Se guardaron {CatalogoTratamientos.Overrides.Count} precio(s) editado(s) en aranceles.json.",
+                    "Cambios guardados", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MostrarAviso(
-                    $"No se pudieron guardar los aranceles: {ex.Message}",
-                    "Error al guardar", MessageBoxButton.OK, MessageBoxImage.Error);
-                return;
+                // Nunca relanzar: informar y seguir. El GlobalExceptionHandler no debe intervenir.
+                try
+                {
+                    MostrarAviso(
+                        $"No se pudieron guardar los aranceles: {ex.Message}",
+                        "Error al guardar", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+                catch
+                {
+                    // Si hasta el MessageBox falla (entorno sin STA), al menos no crasheamos.
+                }
             }
-
-            // Escritura OK: volcar al diccionario global compartido.
-            CatalogoTratamientos.Overrides.Clear();
-            foreach (var kv in nuevos)
-                CatalogoTratamientos.Overrides[kv.Key] = kv.Value;
-
-            MostrarAviso(
-                $"Se guardaron {CatalogoTratamientos.Overrides.Count} precio(s) editado(s) en aranceles.json.",
-                "Cambios guardados", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         /// <summary>

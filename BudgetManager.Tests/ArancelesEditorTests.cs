@@ -81,6 +81,42 @@ namespace BudgetManager.Tests
         }
 
         [Fact]
+        public void Guardar_fallback_a_LocalAppData_cuando_ruta_no_escribible()
+        {
+            // BUG DEL CLIENTE: en Program Files el aranceles.json junto al .exe no es escribible
+            // por el usuario comun -> UnauthorizedAccessException. Debe caer al perfil del
+            // usuario (%LocalAppData%/DentiPlan) que SIEMPRE es escribible, sin lanzar.
+            var rutaProtegida = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.Windows), // C:\Windows -> sin permiso
+                $"aranceles_protegido_{Guid.NewGuid():N}.json");
+
+            // Aislar: limpiar estado global y cualquier aranceles.json del exe/perfil previo.
+            CatalogoTratamientos.Overrides.Clear();
+            if (File.Exists(AppPaths.ArancelesJson)) File.Delete(AppPaths.ArancelesJson);
+            var rutaPerfil = AppPaths.ArancelesJsonUsuario;
+            if (File.Exists(rutaPerfil)) File.Delete(rutaPerfil);
+
+            var excepcion = Record.Exception(() =>
+                CatalogoTratamientos.GuardarOverrides(
+                    new System.Collections.Generic.Dictionary<string, decimal> { ["01.01"] = 999m },
+                    rutaProtegida));
+
+            // No debe lanzar: hace fallback al perfil.
+            excepcion.Should().BeNull("el fallback a LocalAppData debe absorber el error de permisos");
+
+            // El dato queda en el perfil? No: en el perfil del usuario, no en la ruta protegida.
+            File.Exists(rutaProtegida).Should().BeFalse("no se escribio en la ruta sin permiso");
+            File.Exists(rutaPerfil).Should().BeTrue("el fallback escribio en %LocalAppData%/DentiPlan");
+
+            // Y el contenido del perfil tiene el dato editado.
+            var leido = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, decimal>>(
+                File.ReadAllText(rutaPerfil));
+            leido.Should().ContainKey("01.01").WhoseValue.Should().Be(999m);
+
+            File.Delete(rutaPerfil);
+        }
+
+        [Fact]
         public void CargarOverrides_json_corrupto_deja_vacio_y_registra_log()
         {
             // ID-020: un aranceles.json corrupto no debe tragarse en silencio; debe dejar
