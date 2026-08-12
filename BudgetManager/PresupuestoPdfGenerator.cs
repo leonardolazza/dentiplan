@@ -6,6 +6,7 @@ using System.Linq;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 using BudgetManager.Models.DTOs;
+using BudgetManager.Services.Implementations;
 
 namespace BudgetManager
 {
@@ -103,24 +104,16 @@ namespace BudgetManager
                 // ---- Presupuestos ----
                 builder.DrawSectionTitle("Presupuestos");
                 var presus = (presupuestos ?? Array.Empty<PresupuestoDetalleDto>()).ToList();
-                double[] colWPresu = { 50, 165, 95, 90, 95 };
+                double[] colWPresu = { 45, 150, 88, 84, 84, 95 };
                 var rowsPresu = new List<string[]>();
                 foreach (var p in presus)
                 {
-                    decimal saldo = p.MontoTotal - p.TotalPagado;
-                    rowsPresu.Add(new[]
-                    {
-                        "#" + p.Id,
-                        p.Descripcion ?? "(sin descripción)",
-                        p.MontoTotal.ToString("C2", culture),
-                        p.TotalPagado.ToString("C2", culture),
-                        saldo.ToString("C2", culture)
-                    });
+                    rowsPresu.Add(FilaPresupuesto(p, culture));
                 }
                 builder.DrawGenericTable(
-                    new[] { "ID", "Descripción", "Total", "Pagado", "Saldo" },
+                    new[] { "ID", "Descripción", "Total", "Pagado", "Saldo pend.", "Saldo a favor" },
                     colWPresu, rowsPresu,
-                    new[] { false, false, true, true, true });
+                    new[] { false, false, true, true, true, true });
 
                 // ---- Anotaciones ----
                 builder.DrawSectionTitle("Anotaciones / Historial");
@@ -175,6 +168,27 @@ namespace BudgetManager
                 builder.FinalizeLastPage();
                 document.Save(filePath);
             }
+        }
+
+        /// <summary>
+        /// ID-023: construye la fila de la tabla de presupuestos para el PDF de historia.
+        /// El saldo NUNCA es negativo: usa <see cref="CalculadoraSaldos.CalcularSaldo"/>
+        /// (mismo criterio que el editor y el coordinador), que expone el pago de mas como
+        /// "Saldo a favor" positivo en lugar de un "-X" implicito.
+        /// Devuelve 6 celdas: ID, Descripción, Total, Pagado, Saldo pendiente, Saldo a favor.
+        /// </summary>
+        public static string[] FilaPresupuesto(PresupuestoDetalleDto p, CultureInfo culture)
+        {
+            var saldo = CalculadoraSaldos.CalcularSaldo(p.MontoTotal, p.TotalPagado);
+            return new[]
+            {
+                "#" + p.Id,
+                p.Descripcion ?? "(sin descripción)",
+                p.MontoTotal.ToString("C2", culture),
+                p.TotalPagado.ToString("C2", culture),
+                saldo.SaldoPendiente.ToString("C2", culture),
+                saldo.SaldoAFavor.ToString("C2", culture)
+            };
         }
 
         // =====================================================================
