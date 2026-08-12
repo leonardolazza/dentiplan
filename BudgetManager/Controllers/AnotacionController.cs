@@ -27,7 +27,7 @@ namespace BudgetManager.Controllers
         {
             try
             {
-                if (clienteId <= 0) return OperationResult<IEnumerable<AnotacionDto>>.Ok(Array.Empty<AnotacionDto>());
+                if (clienteId <= 0) return OperationResult<IEnumerable<AnotacionDto>>.Fail("ID de cliente inválido.");
                 var notes = await _anotacionService.GetByClienteIdAsync(clienteId);
                 return OperationResult<IEnumerable<AnotacionDto>>.Ok(notes);
             }

@@ -62,14 +62,24 @@ namespace BudgetManager.Tests
         }
 
         [Fact]
-        public async Task GetByClienteId_id_cero_devuelve_lista_vacia_ok()
+        public async Task GetByClienteId_id_cero_devuelve_Fail()
         {
+            // ID-013: criterio unificado con los demas controladores -> id <= 0 es invalido.
             var svc = new StubAnotacionService();
             var ctl = Crear(svc);
 
             var result = await ctl.GetByClienteIdAsync(0);
-            result.Success.Should().BeTrue(); // el controller devuelve Ok con lista vacia para id <= 0
-            result.Data.Should().BeEmpty();
+            result.Success.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task GetByClienteId_id_negativo_devuelve_Fail()
+        {
+            var svc = new StubAnotacionService();
+            var ctl = Crear(svc);
+
+            var result = await ctl.GetByClienteIdAsync(-5);
+            result.Success.Should().BeFalse();
         }
     }
 }
