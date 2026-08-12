@@ -11,6 +11,7 @@ namespace BudgetManager.Tests
     /// Se invoca el metodo privado RegistrarLog via reflexion (es privado por diseno) para
     /// comprobar que, ante un fallo, queda traza en disco para diagnostico en produccion.
     /// </summary>
+    [Collection("ErrorLogCompartido")]
     public class GlobalExceptionHandlerTests
     {
         [Fact]

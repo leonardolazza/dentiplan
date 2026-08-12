@@ -13,6 +13,7 @@ namespace BudgetManager.Tests
     /// traza en el log y NO propagar la excepción (que de otro modo escaparía al Dispatcher
     /// y terminaría en el GlobalExceptionHandler silenciando la operación).
     /// </summary>
+    [Collection("ErrorLogCompartido")]
     public class SafeAsyncTests
     {
         [Fact]

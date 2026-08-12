@@ -10,6 +10,7 @@ namespace BudgetManager.Tests
     /// Se verifica que la lectura de configuración no lanza y cae al fallback cuando no
     /// hay appsettings.json, y que EnsureDirectories no lanza (el error queda en el log).
     /// </summary>
+    [Collection("ErrorLogCompartido")]
     public class ConfigSinSilencioTests
     {
         [Fact]

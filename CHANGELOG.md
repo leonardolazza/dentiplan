@@ -30,16 +30,41 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - **ID-014:** `AplicarFiltro` usa `Contains(..., OrdinalIgnoreCase)` en lugar de `.ToLower()` por
   celda en cada tecla.
 - **ID-015:** antes de `Process.Start` sobre un PDF se valida existencia y tamaño.
+- **ID-017:** `MainWindow.LeerDatosPdf` (exportación a PDF) usaba `Replace(",", ".")` +
+  `TryParse(InvariantCulture)`, lo que convertía "1.234,56" en "1.234.56" y dejaba el monto y
+  las 4 cuotas en $0,00. Ahora usa `DecimalExtensions.ParseMonto` (es-AR), unificando el parseo
+  con el resto de la app.
+- **ID-019:** el gráfico de ingresos de `ReportesIngresosWindow` separó la carga de datos
+  (`GetIngresosPorMesAsync`) del dibujo. El `SizeChanged` solo redibuja con los datos ya
+  cacheados, evitando re-consultar SQLite decenas de veces por segundo al redimensionar.
+- **ID-018:** el editor de aranceles (`EditorArancelesWindow`) ahora (a) rechaza precios
+  negativos, (b) construye los overrides en una variable local y solo vuelca al diccionario
+  global compartido tras confirmar que la escritura a disco fue exitosa (si falla, memoria y
+  disco no divergen), y (c) al cerrar pregunta si hay cambios sin guardar.
+- **ID-020:** `CatalogoTratamientos.CargarOverrides` ya no traga la excepción en silencio
+  cuando `aranceles.json` está corrupto o sin permiso: mantiene el fallback a precios base
+  pero registra la causa (ruta + motivo) en `logs/error.log`.
+- **ID-013:** `AnotacionController.GetByClienteIdAsync` ahora devuelve
+  `Fail("ID de cliente inválido.")` para `id <= 0`, unificando el criterio con los demás
+  controladores (antes devolvía `Ok([])`).
 
 ### Changed
 - **ID-011:** `FechaPago` se asigna en `PagoService` (y `AnotacionService`), no en la UI.
 - **ID-008:** nueva migración `AddIndicesFechaPagoMesAviso` con índices en
   `Pagos.fecha_pago` y `Presupuestos.mes_aviso`.
+- **ID-012:** `PagoService.RegistrarPagoAsync` ya NO rechaza un pago mayor al saldo pendiente;
+  el excedente se modela como **saldo a favor** explícito. `CalculadoraSaldos` ahora expone
+  `CalcularSaldo` que devuelve `SaldoPresupuestoDto` con `SaldoPendiente` y `SaldoAFavor`
+  (ambos >= 0), y `PresupuestoService.ObtenerSaldoRestanteAsync` devuelve ese DTO en lugar
+  de un `decimal` que podía ser negativo. Decisión de negocio del usuario: un pago de más es
+  válido y queda a favor del cliente, no se deja un "-X" implícito.
 
-### Documented (no implementado)
+### Documented (decisión de negocio / no implementado)
 - **ID-016:** cifrado de la base de datos (datos de pacientes en claro, Ley 25.326). Se dejó
   como hallazgo documentado a la espera de definir la infraestructura de claves. Véase
   `docs/AUDITORIA-ID016-CIFRADO.md`. La opción canónica futura es SQLCipher (AES-256).
+- **ID-021:** ubicación de `aranceles.json`. El usuario decidió **no moverlo** al perfil del
+  usuario; sigue junto al ejecutable. Por ahora no se cifra (eso es ID-016, aparte).
 
 ## [1.0.0] - 2026-08-10
 
