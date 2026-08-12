@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using BudgetManager.Helpers;
+using BudgetManager.Models.Data;
 using FluentAssertions;
 using Xunit;
 
@@ -17,7 +18,8 @@ namespace BudgetManager.Tests
         [Fact]
         public async Task RunAsync_no_propaga_excepcion_y_registra_log()
         {
-            var logPath = Path.Combine(AppContext.BaseDirectory, "logs", "error.log");
+            // El GlobalExceptionHandler escribe a AppPaths.ErrorLogPath (%LocalAppData%/DentiPlan/logs/error.log).
+            var logPath = AppPaths.ErrorLogPath;
             try
             {
                 if (File.Exists(logPath)) File.Delete(logPath);
@@ -29,7 +31,7 @@ namespace BudgetManager.Tests
                 await act.Should().NotThrowAsync();
 
                 // Debe haber dejado traza del fallo para diagnóstico.
-                File.Exists(logPath).Should().BeTrue();
+                File.Exists(logPath).Should().BeTrue("SafeAsync debe registrar el fallo en error.log");
                 File.ReadAllText(logPath).Should().Contain("fallo de handler ui");
             }
             finally

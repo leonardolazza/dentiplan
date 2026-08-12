@@ -38,7 +38,14 @@ namespace BudgetManager.Helpers
                 string mensaje = ex is Exceptions.AppException appEx
                     ? appEx.Message
                     : $"Ocurrió un error inesperado: {ex.Message}";
-                MessageBox.Show(mensaje, titulo, MessageBoxButton.OK, MessageBoxImage.Error);
+                try
+                {
+                    MessageBox.Show(mensaje, titulo, MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+                catch
+                {
+                    // Entorno sin STA (p.ej. test headless): no debe enmascarar el error original.
+                }
             }
         }
     }
