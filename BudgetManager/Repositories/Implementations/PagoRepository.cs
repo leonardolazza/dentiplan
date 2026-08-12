@@ -33,14 +33,20 @@ namespace BudgetManager.Repositories.Implementations
 
         public async Task<IEnumerable<Pago>> GetByMesAnioAsync(int mes, int anio, BudgetDbContext? context = null)
         {
+            // Filtro SARGable por rango de fechas: [inicioMes, inicioMesSiguiente).
+            // Evita p.FechaPago.Month/.Year (no usa índice) y permite aprovechar el índice
+            // de fecha_pago (ID-008).
+            var inicioMes = new DateTime(anio, mes, 1);
+            var inicioMesSiguiente = inicioMes.AddMonths(1);
+
             return await ExecuteAsync(async db =>
                 await db.Pagos
                     .AsNoTracking()
                     .Include(p => p.Presupuesto!)
                         .ThenInclude(pr => pr!.Cliente!)
                     .Where(p => p.Activo
-                                && p.FechaPago.Month == mes
-                                && p.FechaPago.Year == anio)
+                                && p.FechaPago >= inicioMes
+                                && p.FechaPago < inicioMesSiguiente)
                     .OrderBy(p => p.FechaPago)
                     .ToListAsync(),
                 $"Error al consultar pagos del mes {mes}/{anio}.", context);
