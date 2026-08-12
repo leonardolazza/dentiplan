@@ -76,6 +76,9 @@ namespace BudgetManager.Models.Data
                 entity.Property(e => e.ValidezDias).HasColumnName("validez_dias").HasDefaultValue(15);
                 entity.Property(e => e.Activo).HasColumnName("activo").HasDefaultValue(true);
 
+                // ID-008: índice para el reporte de alertas del mes (filtra por mes_aviso).
+                entity.HasIndex(e => e.MesAviso).HasDatabaseName("IX_Presupuestos_mes_aviso");
+
                 entity.HasOne(d => d.Cliente)
                       .WithMany(p => p.Presupuestos)
                       .HasForeignKey(d => d.IdCliente)
@@ -113,6 +116,9 @@ namespace BudgetManager.Models.Data
                 entity.Property(e => e.MontoPagado).HasColumnName("monto_pagado").IsRequired();
                 entity.Property(e => e.FechaPago).HasColumnName("fecha_pago").IsRequired();
                 entity.Property(e => e.Activo).HasColumnName("activo").HasDefaultValue(true);
+
+                // ID-008: índice para el reporte mensual de ingresos (filtra por rango de fecha_pago).
+                entity.HasIndex(e => e.FechaPago).HasDatabaseName("IX_Pagos_fecha_pago");
 
                 entity.HasOne(d => d.Presupuesto)
                       .WithMany(p => p.Pagos)

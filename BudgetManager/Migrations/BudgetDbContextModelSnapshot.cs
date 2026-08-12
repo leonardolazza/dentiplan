@@ -156,6 +156,9 @@ namespace BudgetManager.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("FechaPago")
+                        .HasDatabaseName("IX_Pagos_fecha_pago");
+
                     b.HasIndex("IdPresupuesto");
 
                     b.ToTable("Pagos", (string)null);
@@ -215,6 +218,9 @@ namespace BudgetManager.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("IdCliente");
+
+                    b.HasIndex("MesAviso")
+                        .HasDatabaseName("IX_Presupuestos_mes_aviso");
 
                     b.ToTable("Presupuestos", (string)null);
                 });
