@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using System.Windows.Controls;
 using System.Windows.Input;
+using BudgetManager.Models.DTOs;
 
 namespace BudgetManager.Helpers
 {
@@ -32,7 +33,24 @@ namespace BudgetManager.Helpers
         }
 
         /// <summary>
-        /// Devuelve el índice del item cuyo contenido coincide con <paramref name="text"/>,
+        /// Indica si un presupuesto coincide con los filtros de búsqueda (texto y DNI),
+        /// comparando de forma insensible a mayúsculas/minúsculas sin asignaciones por celda
+        /// (ID-014: evita el .ToLower() por cada celda en cada tecla).
+        /// </summary>
+        public static bool CoincideFiltro(PresupuestoDetalleDto item, string search, string searchDni)
+        {
+            if (item == null) return false;
+
+            bool matchesText = string.IsNullOrEmpty(search) ||
+                (item.Cliente != null && item.Cliente.Contains(search, StringComparison.OrdinalIgnoreCase)) ||
+                (item.Descripcion != null && item.Descripcion.Contains(search, StringComparison.OrdinalIgnoreCase)) ||
+                item.Id.ToString().Contains(search);
+
+            bool matchesDni = string.IsNullOrEmpty(searchDni) ||
+                (item.Dni != null && item.Dni.Contains(searchDni, StringComparison.OrdinalIgnoreCase));
+
+            return matchesText && matchesDni;
+        }
         /// o 0 si no hay coincidencia y la colección tiene al menos un item.
         /// Lógica pura, independiente del control WPF.
         /// </summary>

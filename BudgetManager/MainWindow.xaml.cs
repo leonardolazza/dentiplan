@@ -299,22 +299,18 @@ namespace BudgetManager
         {
             if (txtPagoBuscar == null || txtPagoBuscarDni == null || dgvPresupuestos == null) return;
 
-            string search = txtPagoBuscar.Text?.Trim().ToLower() ?? string.Empty;
-            string searchDni = txtPagoBuscarDni.Text?.Trim().ToLower() ?? string.Empty;
+            string search = txtPagoBuscar.Text?.Trim() ?? string.Empty;
+            string searchDni = txtPagoBuscarDni.Text?.Trim() ?? string.Empty;
 
+            // ID-014: Contains con OrdinalIgnoreCase evita el .ToLower() por celda en cada tecla.
             var filtered = new List<PresupuestoDetalleDto>();
             if (_listadoGeneral != null)
             {
                 foreach (var item in _listadoGeneral)
                 {
                     if (item == null) continue;
-                    bool matchesText = string.IsNullOrEmpty(search) ||
-                        (item.Cliente != null && item.Cliente.ToLower().Contains(search)) ||
-                        (item.Descripcion != null && item.Descripcion.ToLower().Contains(search)) ||
-                        item.Id.ToString().Contains(search);
-                    bool matchesDni = string.IsNullOrEmpty(searchDni) ||
-                        (item.Dni != null && item.Dni.ToLower().Contains(searchDni));
-                    if (matchesText && matchesDni) filtered.Add(item);
+                    if (UiHelpers.CoincideFiltro(item, search, searchDni))
+                        filtered.Add(item);
                 }
             }
             dgvPresupuestos.ItemsSource = filtered;
