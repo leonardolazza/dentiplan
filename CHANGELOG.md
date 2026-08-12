@@ -62,6 +62,36 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - **ID-013:** `AnotacionController.GetByClienteIdAsync` ahora devuelve
   `Fail("ID de cliente inválido.")` para `id <= 0`, unificando el criterio con los demás
   controladores (antes devolvía `Ok([])`).
+- **ID-023:** el PDF de historia del paciente (`PresupuestoPdfGenerator.GenerarPdfHistoriaPaciente`)
+  usaba `MontoTotal - TotalPagado` (podía ser negativo) en la columna "Saldo". Ahora usa
+  `CalculadoraSaldos.CalcularSaldo` (mismo criterio que el editor/coordinador): la columna
+  "Saldo pend." nunca es negativa y se agrega "Saldo a favor" con el excedente cuando hubo
+  un pago de más. Helper `FilaPresupuesto` testeable.
+- **ID-024:** **split-brain de `aranceles.json` resuelto (single source of truth).** El fix
+  previo (bug del cliente) hacía fallback a `%LocalAppData%` al guardar, pero `CargarOverrides`
+  leía **exe-primero**, sepultando los edits del perfil en Program Files. Ahora el **perfil
+  prevalece siempre** (fuente de verdad) y el exe es solo plantilla base. Los aranceles
+  editados por el usuario en otra PC jamás se pierden. Tests: `CargarOverrides_perfil_prevalece`
+  y `Guardar_y_recargar_en_exe_readonly_persiste_edits_en_perfil`.
+- **ID-025:** `PresupuestoDetalleDto.SaldoRestante` se documenta como cálculo crudo
+  (`MontoTotal - TotalPagado`) que **puede ser negativo** (pago de más = saldo a favor).
+  Quien necesite pendiente/a-favor debe usar `SaldoPresupuestoDto`. El filtro de alertas de
+  deuda ya usa `> 0.01m`, por lo que el saldo negativo no se muestra como deuda. Test:
+  `CargarAlertas_excluye_presupuesto_con_saldo_negativo`.
+
+### Fixed (robustez de despliegue - re-auditoría #3, PC de otro cliente)
+- **ID-004 (cultura):** `Program.ConfigurarCultura` fija `CurrentCulture`/`UICulture` **y**
+  `DefaultThreadCurrentCulture`/`UICulture` en es-AR, no solo el hilo main. Así un hilo del
+  pool (Task.Run/SafeAsync) en una PC con SO en-US no rompe el parseo/formato de montos.
+  `DecimalExtensions.ParseMonto`/`FormatMonto` ya usaban cultura es-AR explícita.
+- **ID-005 (instancia única):** `Program.Main` usa un `Mutex` nombrado
+  (`DentiPlan-SingleInstance-v1`). Si ya corre otra instancia, la trae al frente y sale
+  (evita dos `.db` SQLite abiertas -> lock/contention/corrupción). Si el Mutex no se puede
+  crear (antivirus), se registra y se continúa (no bloquea el arranque). Se libera en el
+  `finally`.
+- **ID-006 (permisos de la DB):** `Program.Main` llama `AppPaths.EnsureDirectories()` antes
+  de `Migrate()`. Si `%LocalAppData%\DentiPlan` no es escribible, el MessageBox de fallo
+  muestra `AppPaths.DatabasePath` (ruta real, no vacía) con instrucción clara.
 
 ### Changed
 - **ID-011:** `FechaPago` se asigna en `PagoService` (y `AnotacionService`), no en la UI.
@@ -79,7 +109,10 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
   como hallazgo documentado a la espera de definir la infraestructura de claves. Véase
   `docs/AUDITORIA-ID016-CIFRADO.md`. La opción canónica futura es SQLCipher (AES-256).
 - **ID-021:** ubicación de `aranceles.json`. El usuario decidió **no moverlo** al perfil del
-  usuario; sigue junto al ejecutable. Por ahora no se cifra (eso es ID-016, aparte).
+  usuario; sigue junto al ejecutable (portable). Pero por ID-024 el **perfil
+  (`%LocalAppData%\DentiPlan\aranceles.json`) es la fuente de verdad** cuando el usuario edita
+  precios (especialmente en Program Files, donde el exe es de solo-lectura): se lee primero y
+  el exe queda como plantilla base. Así los edits del usuario nunca se pierden.
 
 ## [1.0.0] - 2026-08-10
 
