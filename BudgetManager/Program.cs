@@ -16,6 +16,61 @@ namespace BudgetManager;
 
 public static class Program
 {
+    /// <summary>Nombre del Mutex de instancia única (ID-005). Versionado para permitir
+    /// coexistencia de versiones distintas si hiciera falta.</summary>
+    internal static readonly string NombreMutexInstancia = "DentiPlan-SingleInstance-v1";
+
+    /// <summary>
+    /// ID-005: detecta si ya hay otra instancia de la app corriendo en la PC (mismo mutex
+    /// nombrado). Devuelve true si ya existe y deja <paramref name="mutex"/> en null; si esta
+    /// es la primera instancia, retorna false y <paramref name="mutex"/> queda tomado (debe
+    /// liberarse al cerrar). Si el mutex no se puede crear (p.ej. lo bloquea un antivirus),
+    /// se registra y se devuelve false para NO impedir el arranque.
+    /// </summary>
+    internal static bool YaHayInstanciaActiva(out Mutex? mutex)
+    {
+        mutex = null;
+        try
+        {
+            mutex = new Mutex(true, NombreMutexInstancia, out bool creado);
+            if (creado) return false;   // esta es la primera instancia: mantenemos el mutex tomado
+            // Ya existe otra instancia: no somos dueños de este mutex, lo liberamos para
+            // no interferir con la instancia activa y devolvemos null.
+            try { mutex.Close(); } catch { /* ignore */ }
+            mutex = null;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            // No bloquear el arranque si el mutex no se puede crear (antivirus/permisos).
+            try { GlobalExceptionHandler.GlobalExceptionHandler.RegistrarLogPublico(ex, "SingleInstance"); } catch { /* ignore */ }
+            mutex = null;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// ID-005: trae la instancia ya abierta al frente (P/Invoke a la ventana principal).
+    /// Si no encuentra la ventana, no hace nada. No es crítico: el objetivo es evitar dos
+    /// procesos, no forzar el foco.
+    /// </summary>
+    internal static void TraerInstanciaExistenteAlFrente()
+    {
+        try
+        {
+            var actual = GetForegroundWindow();
+            if (actual != IntPtr.Zero) SetForegroundWindow(actual);
+        }
+        catch { /* best-effort */ }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
     /// <summary>
     /// Punto de entrada principal de la aplicación.
     /// </summary>
@@ -23,9 +78,19 @@ public static class Program
     static void Main()
     {
         ConfigurarCultura();
-        
-        // Registrar el capturador global de excepciones centralizado
-        GlobalExceptionHandler.GlobalExceptionHandler.Attach();
+
+        // ID-005: instancia unica. Si ya corre, traerla al frente y salir (evita dos .db
+        // SQLite abiertas en la misma PC -> lock/contention/corrupcion).
+        if (YaHayInstanciaActiva(out var mutexInstancia))
+        {
+            TraerInstanciaExistenteAlFrente();
+            return;
+        }
+
+        try
+        {
+            // Registrar el capturador global de excepciones centralizado
+            GlobalExceptionHandler.GlobalExceptionHandler.Attach();
 
         // Registrar el resolvedor de fuentes para PdfSharp 6 en Windows
         PdfSharp.Fonts.GlobalFontSettings.FontResolver = new WindowsFontResolver();
@@ -95,6 +160,13 @@ public static class Program
         var app = new System.Windows.Application();
         var mainWindow = new MainWindow(clienteController, presupuestoController, pagoController, anotacionController, backupService);
         app.Run(mainWindow);
+        }
+        finally
+        {
+            // ID-005: liberar el mutex de instancia unica al cerrar la app.
+            try { mutexInstancia?.ReleaseMutex(); } catch { /* ignore */ }
+            try { mutexInstancia?.Close(); } catch { /* ignore */ }
+        }
     }
 
     /// <summary>
