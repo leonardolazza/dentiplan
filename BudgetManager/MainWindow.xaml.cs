@@ -733,11 +733,13 @@ namespace BudgetManager
 
         public EditorPdfInput LeerDatosPdf()
         {
-            decimal.TryParse(txtEditMonto?.Text?.Replace(",", ".") ?? "0", System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal montoTotal);
-            decimal.TryParse(txtEditPagoSenaMonto?.Text?.Replace(",", ".") ?? "0", System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal senaMonto);
-            decimal.TryParse(txtEditPagoC1Monto?.Text?.Replace(",", ".") ?? "0", System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal c1Monto);
-            decimal.TryParse(txtEditPagoC2Monto?.Text?.Replace(",", ".") ?? "0", System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal c2Monto);
-            decimal.TryParse(txtEditPagoC3Monto?.Text?.Replace(",", ".") ?? "0", System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal c3Monto);
+            // ID-017: usar ParseMonto (es-AR) en lugar de Replace(",".") + TryParse(InvariantCulture),
+            // que convertía "1.234,56" en "1.234.56" y se perdía el agrupador de miles.
+            decimal montoTotal = DecimalExtensions.ParseMonto(txtEditMonto?.Text);
+            decimal senaMonto = DecimalExtensions.ParseMonto(txtEditPagoSenaMonto?.Text);
+            decimal c1Monto = DecimalExtensions.ParseMonto(txtEditPagoC1Monto?.Text);
+            decimal c2Monto = DecimalExtensions.ParseMonto(txtEditPagoC2Monto?.Text);
+            decimal c3Monto = DecimalExtensions.ParseMonto(txtEditPagoC3Monto?.Text);
             int validezDias = 15;
             if (txtEditValidezDias != null) int.TryParse(txtEditValidezDias.Text.Trim(), out validezDias);
 
