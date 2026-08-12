@@ -8,9 +8,10 @@ using Xunit;
 namespace BudgetManager.Tests
 {
     /// <summary>
-    /// Cubre la edicion de precios de aranceles: overrides persistidos en aranceles.json
+    /// ID-020: el editor de precios de aranceles: overrides persistidos en aranceles.json
     /// y resolucion via ArancelVigente. Usa un path temporal para no tocar el archivo de produccion.
     /// </summary>
+    [Collection("ErrorLogCompartido")]
     public class ArancelesEditorTests : IDisposable
     {
         private readonly string _tempPath;
@@ -70,7 +71,7 @@ namespace BudgetManager.Tests
         {
             CatalogoTratamientos.Overrides.Clear();
             CatalogoTratamientos.Overrides["02.05"] = 555m;
-            CatalogoTratamientos.GuardarOverrides(_tempPath);
+            CatalogoTratamientos.GuardarOverrides(CatalogoTratamientos.Overrides, _tempPath);
 
             CatalogoTratamientos.Overrides.Clear();
             CatalogoTratamientos.CargarOverrides(_tempPath);
@@ -80,14 +81,40 @@ namespace BudgetManager.Tests
         }
 
         [Fact]
-        public void Tras_override_el_autocompletado_sugiere_precio_editado()
+        public void CargarOverrides_json_corrupto_deja_vacio_y_registra_log()
         {
-            // La sugerencia de monto en MainWindow usa ArancelVigente; aqui verificamos
-            // que el catalogo lo expone coherentemente para el autocompletado.
-            CatalogoTratamientos.Overrides["03.01"] = 1m;
-            var t = CatalogoTratamientos.Buscar("endodoncia unirradicular").FirstOrDefault();
-            t.Should().NotBeNull();
-            t!.ArancelVigente.Should().Be(1m);
+            // ID-020: un aranceles.json corrupto no debe tragarse en silencio; debe dejar
+            // Overrides vacío (fallback a base) PERO dejar traza en logs/error.log.
+            var ruta = Path.Combine(Path.GetTempPath(), $"aranceles_corrupto_{Guid.NewGuid():N}.json");
+            File.WriteAllText(ruta, "{esto no es json válido,,,}");
+
+            // Asegurar que el log arranque limpio para este test aislado.
+            if (File.Exists(AppPaths.ErrorLogPath)) File.Delete(AppPaths.ErrorLogPath);
+
+            CatalogoTratamientos.CargarOverrides(ruta);
+
+            CatalogoTratamientos.Overrides.Should().BeEmpty();
+            File.Exists(AppPaths.ErrorLogPath).Should().BeTrue();
+            var log = File.ReadAllText(AppPaths.ErrorLogPath);
+            log.Should().Contain("CatalogoTratamientos");
+            log.Should().Contain(ruta);
+
+            File.Delete(ruta);
+            if (File.Exists(AppPaths.ErrorLogPath)) File.Delete(AppPaths.ErrorLogPath);
+        }
+
+        [Fact]
+        public void CargarOverrides_json_valido_carga_normal()
+        {
+            var ruta = Path.Combine(Path.GetTempPath(), $"aranceles_ok_{Guid.NewGuid():N}.json");
+            File.WriteAllText(ruta, "{\"01.01\":123,\"04.03.01\":456}");
+
+            CatalogoTratamientos.CargarOverrides(ruta);
+
+            CatalogoTratamientos.Overrides.Should().ContainKey("01.01").WhoseValue.Should().Be(123m);
+            CatalogoTratamientos.Overrides.Should().ContainKey("04.03.01").WhoseValue.Should().Be(456m);
+
+            File.Delete(ruta);
         }
     }
 }

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using BudgetManager.GlobalExceptionHandler;
 
 namespace BudgetManager.Models.Catalogos
 {
@@ -286,13 +287,21 @@ namespace BudgetManager.Models.Catalogos
         /// </summary>
         public static Dictionary<string, decimal> Overrides { get; } = new();
 
+        /// <summary>
+        /// Hook de test: si no es null, reemplaza la escritura real a disco en
+        /// <see cref="GuardarOverrides"/>. Permite simular fallos de IO sin tocar el archivo
+        /// de producción (usado por los tests de EditorAranceles, ID-018). En runtime queda null.
+        /// </summary>
+        internal static Action<string>? GuardarOverridesHook { get; set; }
+
         /// <summary>Ruta por defecto del archivo de overrides (junto al ejecutable).</summary>
         public static string RutaOverrides =>
             AppPaths.ArancelesJson;
 
         /// <summary>
         /// Carga los overrides desde aranceles.json. Si el archivo no existe o falla el parseo,
-        /// se deja Overrides vacío (todos usan el arancel base). No lanza excepciones.
+        /// se deja Overrides vacío (todos usan el arancel base) y se registra la causa en
+        /// logs/error.log (ID-020) para no tragar la excepción en silencio. No lanza excepciones.
         /// </summary>
         public static void CargarOverrides(string? ruta = null)
         {
@@ -310,20 +319,32 @@ namespace BudgetManager.Models.Catalogos
                     if (!string.IsNullOrWhiteSpace(kv.Key))
                         Overrides[kv.Key.Trim()] = kv.Value;
             }
-            catch
+            catch (Exception ex)
             {
-                // Cualquier falla -> usar base (Overrides ya está vacío).
+                // ID-020: dejar traza (ruta + motivo) en lugar de ignorar en silencio.
+                // Overrides ya quedó vacío -> fallback a precios base, pero con evidencia.
+                GlobalExceptionHandler.GlobalExceptionHandler.RegistrarLogPublico(
+                    new InvalidOperationException(
+                        $"No se pudieron cargar los overrides de aranceles desde '{path}'. " +
+                        $"Se usarán los precios base. Motivo: {ex.Message}", ex),
+                    "CatalogoTratamientos");
             }
         }
 
         /// <summary>
-        /// Persiste los overrides actuales en aranceles.json. Si no hay ninguno editado,
+        /// Persiste los overrides indicados en aranceles.json. Si no hay ninguno editado,
         /// escribe un objeto vacío (para que la próxima carga sea determinista).
         /// </summary>
-        public static void GuardarOverrides(string? ruta = null)
+        public static void GuardarOverrides(Dictionary<string, decimal> overrides, string? ruta = null)
         {
             var path = ruta ?? RutaOverrides;
-            var json = JsonSerializer.Serialize(Overrides,
+            // ID-018: en tests permite simular fallos de IO; en runtime escribe de verdad.
+            if (GuardarOverridesHook != null)
+            {
+                GuardarOverridesHook(path);
+                return;
+            }
+            var json = JsonSerializer.Serialize(overrides,
                 new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(path, json);
         }
