@@ -38,8 +38,8 @@ namespace BudgetManager.Tests
             => Task.FromResult(OperationResult<PresupuestoDto?>.Ok(PresupuestoGetById));
         public Task<OperationResult<IEnumerable<CuotaDto>>> ObtenerCuotasPorPresupuestoIdAsync(int presupuestoId)
             => Task.FromResult(OperationResult<IEnumerable<CuotaDto>>.Ok(Cuotas));
-        public Task<OperationResult<decimal>> ObtenerSaldoRestanteAsync(int idPresupuesto)
-            => Task.FromResult(OperationResult<decimal>.Ok(Saldo));
+        public Task<OperationResult<SaldoPresupuestoDto>> ObtenerSaldoRestanteAsync(int idPresupuesto)
+            => Task.FromResult(OperationResult<SaldoPresupuestoDto>.Ok(new SaldoPresupuestoDto { SaldoPendiente = Saldo, SaldoAFavor = 0m }));
         public Task<OperationResult<bool>> ActualizarUnificadoAsync(UpdatePresupuestoDto dto)
             => Task.FromResult(ResultadoActualizar);
         public Task<OperationResult<IEnumerable<PresupuestoDetalleDto>>> GetByClienteIdAsync(int clienteId)
@@ -59,13 +59,17 @@ namespace BudgetManager.Tests
     internal class StubPagoController : IPagoController
     {
         public bool RegistrarLlamado = false;
+        public int VecesGetIngresos = 0;
         public Task<OperationResult<bool>> RegistrarPagoAsync(CreatePagoDto dto)
         { RegistrarLlamado = true; return Task.FromResult(OperationResult<bool>.Ok(true, "pago ok")); }
 
         public Task<OperationResult<IEnumerable<ReporteIngresoDto>>> GetReporteIngresosAsync(int mes, int anio)
             => Task.FromResult(OperationResult<IEnumerable<ReporteIngresoDto>>.Ok(new List<ReporteIngresoDto>()));
         public Task<OperationResult<IEnumerable<IngresoMensualDto>>> GetIngresosPorMesAsync(DateTime desde, DateTime hasta)
-            => Task.FromResult(OperationResult<IEnumerable<IngresoMensualDto>>.Ok(new List<IngresoMensualDto>()));
+        {
+            VecesGetIngresos++;
+            return Task.FromResult(OperationResult<IEnumerable<IngresoMensualDto>>.Ok(new List<IngresoMensualDto>()));
+        }
         public Task<OperationResult<IEnumerable<PagoDto>>> GetByClienteIdAsync(int clienteId)
             => Task.FromResult(OperationResult<IEnumerable<PagoDto>>.Ok(new List<PagoDto>()));
     }

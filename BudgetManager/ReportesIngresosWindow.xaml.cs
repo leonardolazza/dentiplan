@@ -20,6 +20,8 @@ namespace BudgetManager
     {
         private readonly IPagoController _pagoController;
         private readonly CultureInfo _culture = CultureInfo.GetCultureInfo("es-AR");
+        // ID-019: datos del grafico cacheados tras la unica consulta; el resize solo redibuja.
+        private List<IngresoMensualDto>? _datosGrafico;
 
         public ReportesIngresosWindow(IPagoController pagoController)
         {
@@ -33,8 +35,10 @@ namespace BudgetManager
             CargarCombos();
             _ = CargarReporteIngresosAsync();
             if (graficoCanvas != null)
-                graficoCanvas.SizeChanged += (s, ev) => _ = DibujarGraficoAsync();
-            _ = DibujarGraficoAsync();
+                // ID-019: el resize SOLO redibuja con los datos ya cargados (cacheados),
+                // no re-consulta la DB en cada evento SizeChanged.
+                graficoCanvas.SizeChanged += (s, ev) => RedibujarGrafico();
+            _ = CargarDatosGraficoAsync();
         }
 
         private void CargarCombos()
@@ -85,25 +89,41 @@ namespace BudgetManager
         }
 
         /// <summary>
-        /// Dibuja un grafico de barras (WPF nativo, sin librerias externas) con los ingresos
-        /// de los ultimos 12 meses, usando el endpoint GetIngresosPorMesAsync.
+        /// Consulta los ingresos por mes (UNICA vez) y cachea el resultado en <see cref="_datosGrafico"/>.
+        /// Luego dispara el redibujado. El resize llama solo a <see cref="RedibujarGrafico"/>.
         /// </summary>
-        private async Task DibujarGraficoAsync()
+        private async Task CargarDatosGraficoAsync()
         {
-            if (graficoCanvas == null || _pagoController == null) return;
-
-            double w = graficoCanvas.ActualWidth;
-            double h = graficoCanvas.ActualHeight;
-            if (w <= 0 || h <= 0) return;
+            if (_pagoController == null) return;
 
             var hoy = DateTime.Now;
             var hasta = new DateTime(hoy.Year, hoy.Month, 1).AddMonths(1).AddDays(-1);
             var desde = hasta.AddMonths(-11);
 
             var result = await _pagoController.GetIngresosPorMesAsync(desde, hasta);
-            var datos = (result.Success && result.Data != null)
+            _datosGrafico = (result.Success && result.Data != null)
                 ? result.Data.ToList()
                 : new List<IngresoMensualDto>();
+
+            RedibujarGrafico();
+        }
+
+        /// <summary>
+        /// Dibuja el grafico de barras (WPF nativo) usando los datos ya cacheados en
+        /// <see cref="_datosGrafico"/>. No consulta la DB (ID-019): es seguro llamarlo en cada resize.
+        /// </summary>
+        private void RedibujarGrafico()
+        {
+            if (graficoCanvas == null) return;
+
+            double w = graficoCanvas.ActualWidth;
+            double h = graficoCanvas.ActualHeight;
+            if (w <= 0 || h <= 0) return;
+
+            var datos = _datosGrafico ?? new List<IngresoMensualDto>();
+            var hoy = DateTime.Now;
+            var hasta = new DateTime(hoy.Year, hoy.Month, 1).AddMonths(1).AddDays(-1);
+            var desde = hasta.AddMonths(-11);
 
             var porMes = datos.ToDictionary(d => (d.Anio, d.Mes), d => d.Total);
             var meses = new List<(int anio, int mes, decimal total)>(12);
