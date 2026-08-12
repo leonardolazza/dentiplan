@@ -299,15 +299,13 @@ namespace BudgetManager.Models.Catalogos
             AppPaths.ArancelesJson;
 
         /// <summary>
-        /// Carga los overrides desde aranceles.json. Si el archivo no existe o falla el parseo,
-        /// se deja Overrides vacío (todos usan el arancel base) y se registra la causa en
-        /// logs/error.log (ID-020) para no tragar la excepción en silencio. No lanza excepciones.
-        /// <summary>
-        /// Carga los overrides desde aranceles.json. Orden de resolución (ID-021 + fix cliente):
-        /// primero el archivo junto al ejecutable (portable, source of truth); si no existe o no
-        /// se puede leer, el respaldo en el perfil del usuario (%LocalAppData%\DentiPlan, siempre
-        /// escribible). Si ambos fallan, Overrides queda vacío (precios base) y se registra el
-        /// motivo en logs/error.log (ID-020) en lugar de tragar la excepción. No lanza.
+        /// Carga los overrides desde aranceles.json. Orden de resolución (ID-024, single source
+        /// of truth): el PERFIL del usuario (%LocalAppData%\DentiPlan) es la fuente de verdad y
+        /// prevalece siempre; el archivo junto al ejecutable solo se usa como PLANTILLA BASE
+        /// cuando el perfil no existe. Así los edits del usuario en Program Files (exe de
+        /// solo-lectura) jamás se pierden ni se sepultan por el del exe. Si ambos fallan o no
+        /// existen, Overrides queda vacío (precios base) y se registra la causa en
+        /// logs/error.log (ID-020) en lugar de tragar la excepción. No lanza excepciones.
         /// </summary>
         public static void CargarOverrides(string? ruta = null)
         {
@@ -316,8 +314,8 @@ namespace BudgetManager.Models.Catalogos
             if (ruta != null) candidatos.Add(ruta);
             else
             {
-                candidatos.Add(RutaOverrides);                       // junto al exe (portable)
-                candidatos.Add(AppPaths.ArancelesJsonUsuario);       // perfil del usuario (fallback)
+                candidatos.Add(AppPaths.ArancelesJsonUsuario);       // perfil (fuente de verdad)
+                candidatos.Add(RutaOverrides);                       // exe (plantilla base)
             }
 
             foreach (var path in candidatos)
@@ -333,7 +331,7 @@ namespace BudgetManager.Models.Catalogos
                     foreach (var kv in leido)
                         if (!string.IsNullOrWhiteSpace(kv.Key))
                             Overrides[kv.Key.Trim()] = kv.Value;
-                    return; // éxito: el primero que lee válido gana
+                    return; // éxito: el primero que lee válido gana (perfil antes que exe)
                 }
                 catch (Exception ex)
                 {

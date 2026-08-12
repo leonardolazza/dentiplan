@@ -119,6 +119,62 @@ namespace BudgetManager.Tests
             File.Delete(rutaPerfil);
         }
 
+        // ===================== ID-024: single source of truth =====================
+
+        [Fact]
+        public void CargarOverrides_perfil_prevalece_sobre_exe()
+        {
+            // En Program Files el usuario edita precios -> viven en el perfil. Al recargar,
+            // el perfil debe prevalecer y NUNCA ser sepultado por el aranceles.json del exe.
+            var exeJson = AppPaths.ArancelesJson;
+            var perfilJson = AppPaths.ArancelesJsonUsuario;
+
+            // Plantilla en el exe con un precio distinto al del perfil.
+            File.WriteAllText(exeJson, System.Text.Json.JsonSerializer.Serialize(
+                new System.Collections.Generic.Dictionary<string, decimal> { ["01.01"] = 100m }));
+            File.WriteAllText(perfilJson, System.Text.Json.JsonSerializer.Serialize(
+                new System.Collections.Generic.Dictionary<string, decimal> { ["01.01"] = 777m }));
+
+            CatalogoTratamientos.Overrides.Clear();
+            CatalogoTratamientos.CargarOverrides();
+
+            // Gana el del perfil (777), no el del exe (100).
+            CatalogoTratamientos.Overrides.Should().ContainKey("01.01").WhoseValue.Should().Be(777m,
+                "el perfil es la fuente de verdad y no debe ser sepultado por el exe");
+
+            File.Delete(exeJson);
+            File.Delete(perfilJson);
+        }
+
+        [Fact]
+        public void Guardar_y_recargar_en_exe_readonly_persiste_edits_en_perfil()
+        {
+            // Caso del otro cliente: app en Program Files (exe read-only). El usuario edita ->
+            // se guarda en el perfil. Al reiniciar, los edits del perfil prevalecen.
+            var exeJson = AppPaths.ArancelesJson;
+            var perfilJson = AppPaths.ArancelesJsonUsuario;
+
+            File.WriteAllText(exeJson, "{}");
+            File.SetAttributes(exeJson, FileAttributes.ReadOnly);
+            if (File.Exists(perfilJson)) File.Delete(perfilJson);
+            CatalogoTratamientos.Overrides.Clear();
+
+            // Guardar (el exe es read-only -> fallback al perfil).
+            CatalogoTratamientos.GuardarOverrides(
+                new System.Collections.Generic.Dictionary<string, decimal> { ["02.03"] = 555m });
+
+            // Simular reinicio: recargar desde la misma ubicacion.
+            CatalogoTratamientos.Overrides.Clear();
+            CatalogoTratamientos.CargarOverrides();
+
+            CatalogoTratamientos.Overrides.Should().ContainKey("02.03").WhoseValue.Should().Be(555m,
+                "el edit del perfil sobrevive a la recarga (no se pierde por el exe)");
+
+            File.SetAttributes(exeJson, FileAttributes.Normal);
+            File.Delete(exeJson);
+            File.Delete(perfilJson);
+        }
+
         [Fact]
         public void CargarOverrides_json_corrupto_deja_vacio_y_registra_log()
         {
