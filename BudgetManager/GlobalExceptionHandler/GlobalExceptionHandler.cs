@@ -16,6 +16,14 @@ namespace BudgetManager.GlobalExceptionHandler
         private static readonly object _logLock = new();
 
         /// <summary>
+        /// Se dispara ante una excepción INESPERADA (bug, no de dominio). Permite a la capa de
+        /// presentación revertir el estado de la vista/coordinador afectado en lugar de dejar la
+        /// operación "a medias" en silencio. Las AppException (dominio) NO lo disparan: ya fueron
+        /// informadas con su mensaje amigable por el flujo normal del controlador.
+        /// </summary>
+        public static event Action<Exception>? UnexpectedError;
+
+        /// <summary>
         /// Registra los escuchadores globales de excepciones en la aplicación.
         /// </summary>
         public static void Attach()
@@ -61,12 +69,51 @@ namespace BudgetManager.GlobalExceptionHandler
 
         private static void ManejarExcepcionGlobal(Exception ex, string origen)
         {
-            string mensaje = ex is BudgetManager.Exceptions.AppException appEx
-                ? appEx.Message
-                : $"Ocurrió una excepción no controlada [{origen}]: {ex.Message}";
-
             RegistrarLog(ex, origen);
-            MessageBox.Show(mensaje, "Aviso de Error Centralizado", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+            if (ex is BudgetManager.Exceptions.AppException appEx)
+            {
+                // Excepción de dominio: el controlador ya la convirtió en OperationResult con
+                // mensaje amigable. Si llega aquí (escapó por un async void), la informamos y nada más.
+                MessageBox.Show(appEx.Message, "Aviso", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // Bug inesperado: además del log, avisamos y ofrecemos reiniciar la app de forma
+            // controlada para no dejar la operación "a medias". El estado de la vista/coordinador
+            // afectado puede revertirse suscribiéndose a UnexpectedError.
+            try { UnexpectedError?.Invoke(ex); } catch { /* el suscriptor no debe enmascarar el error */ }
+
+            try
+            {
+                var reintentar = MessageBox.Show(
+                    $"Ocurrió un error inesperado ({origen}). Se recomienda reiniciar la aplicación para evitar datos inconsistentes.\n\n¿Desea reiniciar ahora?",
+                    "Error inesperado",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Error);
+
+                if (reintentar == MessageBoxResult.Yes)
+                {
+                    try
+                    {
+                        var exe = System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
+                        if (!string.IsNullOrEmpty(exe))
+                        {
+                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true });
+                            Application.Current.Shutdown();
+                        }
+                    }
+                    catch
+                    {
+                        // Si no puede reiniciar, al menos cerrar para no dejar la app corrupta.
+                        Application.Current?.Shutdown();
+                    }
+                }
+            }
+            catch
+            {
+                // Entorno sin STA (p.ej. test headless) o sin escritorio: no debe romper el handler.
+            }
         }
 
         /// <summary>
