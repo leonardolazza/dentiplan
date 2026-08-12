@@ -24,6 +24,23 @@ namespace BudgetManager
 
         private readonly List<FilaArancel> _filas = new();
 
+        /// <summary>
+        /// Hook de test para MessageBox (evita STA en los tests). En runtime queda null y se
+        /// usa MessageBox.Show directo. Devuelve el MessageBoxResult simulado.
+        /// </summary>
+        internal Func<string, string, MessageBoxButton, MessageBoxImage, MessageBoxResult>? MostrarMensaje { get; set; }
+
+        private MessageBoxResult ConfirmarCerrar()
+        {
+            if (MostrarMensaje != null)
+                return MostrarMensaje(
+                    "Hay cambios de precios sin guardar. ¿Desea guardarlos antes de salir?",
+                    "Confirmar salida", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            return MessageBox.Show(
+                "Hay cambios de precios sin guardar. ¿Desea guardarlos antes de salir?",
+                "Confirmar salida", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+        }
+
         public EditorArancelesWindow()
         {
             InitializeComponent();
@@ -63,21 +80,91 @@ namespace BudgetManager
 
         private void BtnGuardar_Click(object sender, RoutedEventArgs e)
         {
-            // Solo persistir los que difieren del arancel base (mantiene el JSON compacto).
-            CatalogoTratamientos.Overrides.Clear();
-            foreach (var f in _filas)
+            // a) Validar precios no negativos antes de aceptar.
+            if (TienePreciosNegativos())
             {
-                if (f.Precio != f.PrecioBase)
-                    CatalogoTratamientos.Overrides[f.Codigo] = f.Precio;
+                MostrarAviso(
+                    "Hay precios negativos. Corríjalos antes de guardar.",
+                    "No se puede guardar", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
             }
 
-            CatalogoTratamientos.GuardarOverrides();
+            // b) Construir los overrides en una variable local (NO mutar el diccionario global
+            // compartido hasta confirmar que la escritura fue exitosa).
+            var nuevos = CalcularOverrides();
 
-            MessageBox.Show(
+            // c) Persistir. Si la escritura falla (IO), el global NO se toca: memoria y disco
+            // siguen coherentes (ID-018). Solo se vuelca al global tras confirmar el éxito.
+            try
+            {
+                CatalogoTratamientos.GuardarOverrides(nuevos);
+            }
+            catch (Exception ex)
+            {
+                MostrarAviso(
+                    $"No se pudieron guardar los aranceles: {ex.Message}",
+                    "Error al guardar", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            // Escritura OK: volcar al diccionario global compartido.
+            CatalogoTratamientos.Overrides.Clear();
+            foreach (var kv in nuevos)
+                CatalogoTratamientos.Overrides[kv.Key] = kv.Value;
+
+            MostrarAviso(
                 $"Se guardaron {CatalogoTratamientos.Overrides.Count} precio(s) editado(s) en aranceles.json.",
                 "Cambios guardados", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
-        private void BtnCerrar_Click(object sender, RoutedEventArgs e) => Close();
+        /// <summary>
+        /// Devuelve true si alguna fila tiene un precio negativo (ID-018: debe rechazarse).
+        /// </summary>
+        internal bool TienePreciosNegativos() => _filas.Any(f => f.Precio < 0);
+
+        /// <summary>
+        /// Calcula el diccionario de overrides a persistir: solo los códigos cuyo precio
+        /// editado difiere del arancel base. Se construye en memoria local; no muta el global.
+        /// </summary>
+        internal Dictionary<string, decimal> CalcularOverrides()
+        {
+            var nuevos = new Dictionary<string, decimal>();
+            foreach (var f in _filas)
+                if (f.Precio != f.PrecioBase)
+                    nuevos[f.Codigo] = f.Precio;
+            return nuevos;
+        }
+
+        /// <summary>
+        /// Indica si hay filas con precio distinto al base (cambios sin guardar), para
+        /// preguntar al cerrar la ventana (ID-018).
+        /// </summary>
+        internal bool HayCambiosSinGuardar() => _filas.Any(f => f.Precio != f.PrecioBase);
+
+        private void BtnCerrar_Click(object sender, RoutedEventArgs e)
+        {
+            // ID-018: si hay cambios sin guardar, preguntar antes de salir.
+            if (HayCambiosSinGuardar())
+            {
+                var resp = ConfirmarCerrar();
+                if (resp == MessageBoxResult.Cancel) return;
+                if (resp == MessageBoxResult.Yes)
+                {
+                    BtnGuardar_Click(sender, e);
+                    if (HayCambiosSinGuardar()) return; // el guardado falló o fue rechazado
+                }
+            }
+            Close();
+        }
+
+        private void MostrarAviso(string mensaje, string titulo, MessageBoxButton botones, MessageBoxImage icono)
+        {
+            if (MostrarMensaje != null)
+            {
+                MostrarMensaje(mensaje, titulo, botones, icono);
+                return;
+            }
+            MessageBox.Show(mensaje, titulo, botones, icono);
+        }
     }
 }
