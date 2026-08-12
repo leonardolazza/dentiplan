@@ -86,11 +86,12 @@ namespace BudgetManager.Tests
             // BUG DEL CLIENTE: en Program Files el aranceles.json junto al .exe no es escribible
             // por el usuario comun -> UnauthorizedAccessException. Debe caer al perfil del
             // usuario (%LocalAppData%/DentiPlan) que SIEMPRE es escribible, sin lanzar.
-            var rutaProtegida = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.Windows), // C:\Windows -> sin permiso
-                $"aranceles_protegido_{Guid.NewGuid():N}.json");
+            // Usamos un archivo read-only en temp (determinista) para simular la ruta sin permiso.
+            var rutaProtegida = Path.Combine(Path.GetTempPath(), $"aranceles_protegido_{Guid.NewGuid():N}.json");
+            File.WriteAllText(rutaProtegida, "{}");
+            File.SetAttributes(rutaProtegida, FileAttributes.ReadOnly);
 
-            // Aislar: limpiar estado global y cualquier aranceles.json del exe/perfil previo.
+            // Aislar: limpiar estado global y cualquier aranceles.json de perfil previo.
             CatalogoTratamientos.Overrides.Clear();
             if (File.Exists(AppPaths.ArancelesJson)) File.Delete(AppPaths.ArancelesJson);
             var rutaPerfil = AppPaths.ArancelesJsonUsuario;
@@ -104,8 +105,8 @@ namespace BudgetManager.Tests
             // No debe lanzar: hace fallback al perfil.
             excepcion.Should().BeNull("el fallback a LocalAppData debe absorber el error de permisos");
 
-            // El dato queda en el perfil? No: en el perfil del usuario, no en la ruta protegida.
-            File.Exists(rutaProtegida).Should().BeFalse("no se escribio en la ruta sin permiso");
+            // El dato queda en el perfil del usuario, no en la ruta protegida.
+            File.Exists(rutaProtegida).Should().BeTrue("el archivo read-only sigue intacto (no se pudo sobrescribir)");
             File.Exists(rutaPerfil).Should().BeTrue("el fallback escribio en %LocalAppData%/DentiPlan");
 
             // Y el contenido del perfil tiene el dato editado.
@@ -113,6 +114,8 @@ namespace BudgetManager.Tests
                 File.ReadAllText(rutaPerfil));
             leido.Should().ContainKey("01.01").WhoseValue.Should().Be(999m);
 
+            File.SetAttributes(rutaProtegida, FileAttributes.Normal);
+            File.Delete(rutaProtegida);
             File.Delete(rutaPerfil);
         }
 

@@ -17,6 +17,7 @@ namespace BudgetManager.Tests
     /// diccionario global compartido si la escritura a disco falla, y (c) advertir al cerrar
     /// si hay cambios sin guardar.
     /// </summary>
+    [Collection("ErrorLogCompartido")]
     public class EditorArancelesTests : IDisposable
     {
         private readonly string _tempPath;
