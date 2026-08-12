@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -160,8 +161,16 @@ namespace BudgetManager
                     notas.Data ?? new List<AnotacionDto>(),
                     pagos.Data ?? new List<PagoDto>());
 
-                var psi = new System.Diagnostics.ProcessStartInfo(sfd.FileName) { UseShellExecute = true };
-                System.Diagnostics.Process.Start(psi);
+                // ID-015: validar que el PDF se generó correctamente antes de abrirlo.
+                if (EsArchivoValidoParaAbrir(sfd.FileName))
+                {
+                    var psi = new System.Diagnostics.ProcessStartInfo(sfd.FileName) { UseShellExecute = true };
+                    System.Diagnostics.Process.Start(psi);
+                }
+                else
+                {
+                    MessageBox.Show("El archivo de historia se generó pero no se pudo abrir. Verifique el visor de PDF.", "Historia del paciente", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
             }
             catch (Exception ex)
             {
@@ -765,12 +774,28 @@ namespace BudgetManager
 
         public void AbrirArchivo(string path)
         {
+            // ID-015: validar existencia y tamaño antes de abrir, para no lanzar Process.Start
+            // sobre un archivo inexistente o vacío (p.ej. falló la generación del PDF).
+            if (string.IsNullOrEmpty(path) || !EsArchivoValidoParaAbrir(path))
+                return;
+
             try
             {
                 var psi = new System.Diagnostics.ProcessStartInfo { FileName = path, UseShellExecute = true };
                 System.Diagnostics.Process.Start(psi);
             }
             catch { /* el usuario cierra el diálogo o no hay visor; no es crítico */ }
+        }
+
+        /// <summary>
+        /// ID-015: un archivo es válido para abrir si existe en disco y tiene contenido.
+        /// Evita Process.Start sobre rutas nulas, inexistentes o de tamaño cero.
+        /// </summary>
+        public static bool EsArchivoValidoParaAbrir(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return false;
+            try { return File.Exists(path) && new FileInfo(path).Length > 0; }
+            catch { return false; }
         }
 
         public bool Confirmar(string mensaje, string titulo, bool peligroso = false)
