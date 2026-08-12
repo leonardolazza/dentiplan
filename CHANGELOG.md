@@ -7,6 +7,21 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [1.1.0] - 2026-08-12
 
+### Fixed (crítico - bug reportado por el cliente)
+- **BUG aranceles (Program Files):** el editor de aranceles (`EditorArancelesWindow`)
+  no guardaba los cambios y cerraba la aplicación automáticamente cuando la app está
+  instalada en `C:\Program Files` (ruta solo-lectura para el usuario común). La escritura
+  de `aranceles.json` junto al .exe lanzaba `UnauthorizedAccessException`, la excepción
+  escapaba del handler y el `GlobalExceptionHandler` ofrecía "reiniciar" -> `Shutdown()`.
+  - `CatalogoTratamientos.GuardarOverrides` ahora hace **fallback a
+    `%LocalAppData%\DentiPlan\aranceles.json`** (siempre escribible) si la ruta del exe
+    falla. `CargarOverrides` lee exe-primero y cae al perfil como respaldo.
+  - `EditorArancelesWindow.BtnGuardar_Click` es un **handler blindado** (todo dentro de un
+    único `try/catch` que NUNCA relanza), de modo que el guardado jamás cierra la app.
+  - Respeta ID-021: el archivo principal sigue junto al .exe (portable); el perfil es el
+    respaldo cuando el exe no es escribible. Verificado con test end-to-end
+    (`EditorArancelesReadOnlyExeTests`) que simula el exe en read-only.
+
 ### Fixed (auditoría de código)
 - **ID-001:** `PagoService.RegistrarPagoAsync` ahora es atómico: la lectura del saldo, la
   validación y el insert del pago corren dentro de una transacción compartida
