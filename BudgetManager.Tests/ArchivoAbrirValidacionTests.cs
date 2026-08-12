@@ -25,7 +25,7 @@ namespace BudgetManager.Tests
         [Fact]
         public void EsArchivoValidoParaAbrir_archivo_inexistente_o_vacio_o_nulo()
         {
-            MainWindow.EsArchivoValidoParaAbrir(null).Should().BeFalse();
+            MainWindow.EsArchivoValidoParaAbrir(default!).Should().BeFalse();
             MainWindow.EsArchivoValidoParaAbrir("").Should().BeFalse();
             MainWindow.EsArchivoValidoParaAbrir("ruta_inexistente_xyz.pdf").Should().BeFalse();
 

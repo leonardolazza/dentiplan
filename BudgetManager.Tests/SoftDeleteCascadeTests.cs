@@ -44,7 +44,7 @@ namespace BudgetManager.Tests
             await using (var ctx = _db.CreateContext())
             {
                 var cliente = await ctx.Clientes.FindAsync(clienteId);
-                ctx.Remove(cliente); // dispara ApplySoftDeleteCascade
+                ctx.Remove(cliente!); // dispara ApplySoftDeleteCascade
                 await ctx.SaveChangesAsync();
             }
 
