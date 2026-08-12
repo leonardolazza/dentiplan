@@ -6,7 +6,7 @@
 ; Compilar con: ISCC.exe DentiPlan.iss
 
 #define MyAppName "DentiPlan"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "leonardo lazzaroni"
 #define MyAppExeName "BudgetManager.exe"
 
@@ -21,7 +21,7 @@ DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 AllowNoIcons=no
 OutputDir=installer
-OutputBaseFilename={#MyAppName}-Setup
+OutputBaseFilename={#MyAppName}-Setup-{#MyAppVersion}
 SetupIconFile=BudgetManager\Recursos\LogoDentiPlan.ico
 WizardSmallImageFile=BudgetManager\Recursos\LogoDentiPlan.png
 WizardImageFile=installer-deps\DentiPlan-Wizard.png
@@ -29,7 +29,14 @@ WizardImageStretch=no
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; Solo x64: la app se publica self-contained para win-x64 (SQLite no requiere servidor).
 ArchitecturesInstallIn64BitMode=x64os
+ArchitecturesAllowed=x64os
+; Requiere Windows 10 1809+ (runtime .NET 9).
+MinVersion=10.0.17763
+; Updates limpios sobre instalación previa (mismo AppId).
+UsePreviousAppDir=yes
+DisableProgramGroupPage=auto
 PrivilegesRequired=admin
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}

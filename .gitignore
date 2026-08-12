@@ -85,6 +85,9 @@ DatabaseConfig.Local.cs
 
 ## Precios de aranceles editados (runtime, generado por la app)
 aranceles.json
+## PERO: la semilla {} que acompaña al ejecutable (junto al .exe) SÍ se versiona,
+## para que el instalador la empaque y el cliente siempre tenga el archivo presente.
+!BudgetManager/aranceles.json
 
 ## Base de datos local
 *.mdf
