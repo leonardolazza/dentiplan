@@ -27,6 +27,15 @@ namespace BudgetManager.Models.DTOs
         public decimal MontoTotal { get; set; }
         public decimal TotalPagado { get; set; }
         public decimal SaldoRestante => MontoTotal - TotalPagado;
+        /// <summary>
+        /// Saldo crudo del presupuesto: MontoTotal - TotalPagado. Es un cálculo directo y
+        /// PUEDE SER NEGATIVO cuando hubo un pago de más (saldo a favor del cliente).
+        /// NO representa "lo que el cliente debe": para eso usar
+        /// <see cref="CalculadoraSaldos.CalcularSaldo"/> / <see cref="SaldoPresupuestoDto"/>
+        /// (SaldoPendiente &gt;= 0, SaldoAFavor &gt;= 0). Los consumidores que necesiten
+        /// pendiente/a-favor deben usar SaldoPresupuestoDto; este campo queda solo para
+        /// listados/alertas que ya filtran con &gt; 0.01m (ID-025).
+        /// </summary>
         public int MesAviso { get; set; }
     }
 

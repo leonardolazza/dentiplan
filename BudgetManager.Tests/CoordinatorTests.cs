@@ -89,6 +89,7 @@ namespace BudgetManager.Tests
     {
         public PagedResult<PresupuestoDetalleDto>? UltimoListado;
         public int AlertasMostradas = 0;
+        public List<PresupuestoDetalleDto>? UltimasAlertasMostradas;
         public int VecesLimpiarAlta = 0;
         public int VecesMostrarInfo = 0;
         public int VecesMostrarAdvertencia = 0;
@@ -96,7 +97,11 @@ namespace BudgetManager.Tests
         public CreatePresupuestoUnificadoDto DatoAltaDevuelto = new CreatePresupuestoUnificadoDto();
 
         public void MostrarListado(PagedResult<PresupuestoDetalleDto> paged) => UltimoListado = paged;
-        public void MostrarAlertas(IEnumerable<PresupuestoDetalleDto> alertas, bool a) => AlertasMostradas++;
+        public void MostrarAlertas(IEnumerable<PresupuestoDetalleDto> alertas, bool a)
+        {
+            AlertasMostradas++;
+            UltimasAlertasMostradas = alertas?.ToList();
+        }
         public void LimpiarAlta() => VecesLimpiarAlta++;
         public void InicializarFechasAlta() { }
         public void CargarMesesAlta() { }
@@ -232,6 +237,35 @@ namespace BudgetManager.Tests
 
             pgCtl.RegistrarLlamado.Should().BeTrue();
             view.VecesMostrarInfo.Should().BeGreaterThan(0);
+        }
+
+        // ===================== ID-025: SaldoRestante puede ser negativo =====================
+
+        [Fact]
+        public async Task CargarAlertas_excluye_presupuesto_con_saldo_negativo_pago_de_mas()
+        {
+            // ID-025: SaldoRestante es un calculo crudo (MontoTotal - TotalPagado) que puede
+            // ser negativo cuando hay un pago de mas (saldo a favor). El filtro de alertas de
+            // deuda debe excluirlo (no mostrarlo como si debiera plata).
+            var controller = new StubPresupuestoController
+            {
+                Alertas = new List<PresupuestoDetalleDto>
+                {
+                    new PresupuestoDetalleDto { Id = 1, MontoTotal = 1000m, TotalPagado = 600m },  // debe 400 -> alerta
+                    new PresupuestoDetalleDto { Id = 2, MontoTotal = 1000m, TotalPagado = 1500m }, // pago de mas -> saldo negativo -> NO alerta
+                }
+            };
+            var view = new StubPresupuestoView();
+            var coord = new PresupuestoCoordinator(controller, view);
+
+            await coord.CargarAlertasAsync();
+
+            view.UltimasAlertasMostradas.Should().NotBeNull();
+            view.UltimasAlertasMostradas.Should().HaveCount(1, "el de pago de mas no es deuda");
+            view.UltimasAlertasMostradas![0].Id.Should().Be(1, "solo el que debe plata queda como alerta");
+            // Y el DTO en si refleja la semantica documentada: SaldoRestante negativo.
+            new PresupuestoDetalleDto { MontoTotal = 1000m, TotalPagado = 1500m }.SaldoRestante
+                .Should().Be(-500m, "SaldoRestante es crudo y puede ser negativo (pago de mas)");
         }
     }
 }
