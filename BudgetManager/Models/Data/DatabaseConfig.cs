@@ -65,9 +65,17 @@ namespace BudgetManager.Models.Data
                 }
                 return null;
             }
-            catch
+            catch (Exception ex)
             {
-                // Cualquier falla de lectura/parseo -> usar fallback.
+                // Cualquier falla de lectura/parseo -> usar fallback, pero registrar para diagnóstico.
+                try
+                {
+                    var logDir = AppPaths.LogsDir;
+                    Directory.CreateDirectory(logDir);
+                    File.AppendAllText(AppPaths.ErrorLogPath,
+                        $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] LeerDesdeAppSettings falló: {ex.Message}\n");
+                }
+                catch { /* no empeorar el fallo de config */ }
                 return null;
             }
         }

@@ -37,7 +37,7 @@ namespace BudgetManager
 
         /// <summary>
         /// Crea las carpetas de trabajo si no existen (base de datos, Backups y logs).
-        /// No lanza si falla.
+        /// Si falla, registra el error en logs/error.log en lugar de tragarlo en silencio.
         /// </summary>
         public static void EnsureDirectories()
         {
@@ -47,9 +47,15 @@ namespace BudgetManager
                 Directory.CreateDirectory(BackupsDir);
                 Directory.CreateDirectory(LogsDir);
             }
-            catch
+            catch (Exception ex)
             {
-                // Si no se puede crear, los usos individuales manejan la ausencia.
+                try
+                {
+                    Directory.CreateDirectory(LogsDir);
+                    File.AppendAllText(ErrorLogPath,
+                        $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] EnsureDirectories falló: {ex}\n");
+                }
+                catch { /* si no puede ni loguear, no empeorar el fallo */ }
             }
         }
     }
