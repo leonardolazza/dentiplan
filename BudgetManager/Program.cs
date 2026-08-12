@@ -14,7 +14,7 @@ using BudgetManager.Controllers;
 
 namespace BudgetManager;
 
-static class Program
+public static class Program
 {
     /// <summary>
     /// Punto de entrada principal de la aplicación.
@@ -22,8 +22,7 @@ static class Program
     [STAThread]
     static void Main()
     {
-        System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("es-AR");
-        System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("es-AR");
+        ConfigurarCultura();
         
         // Registrar el capturador global de excepciones centralizado
         GlobalExceptionHandler.GlobalExceptionHandler.Attach();
@@ -96,5 +95,21 @@ static class Program
         var app = new System.Windows.Application();
         var mainWindow = new MainWindow(clienteController, presupuestoController, pagoController, anotacionController, backupService);
         app.Run(mainWindow);
-    }    
+    }
+
+    /// <summary>
+    /// Fija la cultura de la app a es-AR en TODOS los hilos del proceso (ID-004), no solo el
+    /// hilo main. En la PC de otro cliente el SO puede ser en-US (o cualquier otro) y un hilo
+    /// del pool (Task.Run/SafeAsync) heredaría esa cultura, rompiendo el parseo/formato de
+    /// montos. DefaultThreadCurrentCulture/UICulture aplica a los hilos nuevos del proceso,
+    /// de modo que ToString("C2") y similares siempre usen es-AR sin depender del SO.
+    /// </summary>
+    internal static void ConfigurarCultura()
+    {
+        var esAr = new System.Globalization.CultureInfo("es-AR");
+        System.Threading.Thread.CurrentThread.CurrentCulture = esAr;
+        System.Threading.Thread.CurrentThread.CurrentUICulture = esAr;
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = esAr;
+        System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = esAr;
+    }
 }
