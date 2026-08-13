@@ -1,48 +1,55 @@
-# Auditoría — ID-016: Cifrado de la base de datos (datos de pacientes en claro)
+# Auditoría — ID-016 / ID-035: Cifrado de la base de datos
 
-**Fecha:** 2026-08-12
-**Estado:** ⛔ NO implementado — pendiente de decisión de infraestructura de claves.
-**Normativa aplicable:** Ley 25.326 (Habeas Data, Protección de Datos Personales, Argentina).
+**Fecha del hallazgo:** 2026-08-12
+**Fecha de la decisión:** 2026-08-12
+**Estado:** ✅ CERRADO — **descartado por decisión de producto** (no se implementa).
+**Normativa considerada:** Ley 25.326 (Habeas Data, Protección de Datos Personales, Argentina).
 
-## Hallazgo
+## Hallazgo original
 
 La base de datos SQLite embebida (`%LocalAppData%\DentiPlan\BudgetManager.db`) persiste los
 datos de los pacientes (nombre, DNI, contacto, historial de presupuestos y pagos) **en claro**.
-Cualquier usuario o proceso con acceso al perfil de Windows puede abrir el `.db` y leer los datos
-personales sin restricción.
+Cualquier usuario o proceso con acceso al perfil de Windows puede abrir el `.db` y leer los datos.
 
-## Decisión
+## Decisión: no se implementa
 
-Se decidió **no implementar el cifrado en esta iteración** y dejarlo como hallazgo documentado,
-a la espera de definir la **infraestructura de gestión de claves** (dónde vive la clave, cómo se
-rota, y si se pide contraseña maestra al arranque). Implementar cifrado sin una strategia de claves
-definida daría una falsa sensación de seguridad.
+DentiPlan es una **aplicación local mono-usuario**, instalada en la PC del consultorio del
+cliente. No hay servidor, no hay red, no hay multi-tenencia: la base nunca sale de la máquina
+donde se instaló. En ese modelo de amenaza, el cifrado a nivel de aplicación no agrega
+protección real — quien tiene acceso físico o de administrador a esa PC ya tiene acceso a la
+sesión de Windows donde la app corre y descifra.
 
-## Opción técnica canónica (cuando se retome)
+A cambio, cifrar sí traía costos concretos y verificados:
 
-La vía recomendada por Microsoft para SQLite es **SQLCipher (AES-256)**:
+- **Riesgo de dejar al cliente sin acceso a sus datos.** Con DPAPI atado a la cuenta, un
+  reinstalo de Windows, un cambio de perfil o un cambio de PC vuelven el backup irrecuperable.
+- **Fricción de arranque** si se opta por passphrase (pantalla de desbloqueo, contraseña que el
+  cliente puede olvidar, sin mecanismo de recuperación).
+- **Riesgo de despliegue ya comprobado:** cambiar el provider a SQLCipher rompe la apertura de
+  las bases planas existentes (ver CHANGELOG 1.1.0, "Not included in this release").
 
-- Reemplazar `Microsoft.EntityFrameworkCore.Sqlite` por
-  `Microsoft.EntityFrameworkCore.Sqlite.Core` + `SQLitePCLRaw.bundle_e_sqlcipher`.
-- Inyectar la clave vía `SqliteConnectionStringBuilder.Password` en la connection string.
-- La clave **NO debe estar hardcodeada**: leerla de `appsettings.json` (`Database:EncryptionKey`)
-  o, mejor, de un secret store / prompt maestro en el primer arranque.
-- Para no perder la DB existente (actualmente en claro), reencriptar in-place con
-  `ATTACH DATABASE ... KEY ...; SELECT sqlcipher_export('encrypted'); DETACH` antes del `Migrate()`.
+**Mitigación adoptada:** la protección de los datos en reposo queda delegada al sistema
+operativo. Se recomienda al cliente tener **BitLocker** (o cifrado de disco equivalente) activo,
+que protege el equipo entero — incluyendo backups, logs y archivos temporales — sin ninguno de
+los riesgos de pérdida de datos de arriba.
 
-Referencias:
-- https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/encryption
-- https://www.zetetic.net/sqlcipher/sqlcipher-for-dotnet/
+## Consecuencias en el código
 
-## Mitigaciones provisionales (sin cifrado)
+El código exploratorio (`DpapiDbKeyProvider`, `IDbKeyProvider`, `DbEncryptionTests`,
+`DatabaseConfig.cs.diff`) vivía aislado en `ID016-cifrado-pendiente/`, fuera del build.
+**Se eliminó** al cerrar la decisión, para no dejar código muerto que sugiera una capacidad
+que el producto no tiene.
 
-- El archivo vive en el perfil del usuario (`%LocalAppData%`), no en una ruta compartida.
-- Se recomienda, hasta implementar el cifrado, que el equipo tenga cifrado de disco (BitLocker)
-  activo para proteger los datos en reposo a nivel de sistema operativo.
+El código de producción no requirió cambios: nunca tuvo la integración. Estado verificado:
 
-## Criterio de aceptación para implementar (futuro)
+- `BudgetManager.csproj` → usa `Microsoft.EntityFrameworkCore.Sqlite` (sin SQLCipher).
+- `DatabaseConfig.ConnectionString` → `Data Source=...` únicamente, sin `Password=`.
 
-- [ ] Definida la ubicación de la clave (secret store / prompt maestro).
-- [ ] Test de integración: DB cifrada se abre con clave y falla sin ella.
-- [ ] Test de integración: reencriptado de la DB preexistente sin pérdida de datos.
-- [ ] Build self-contained + instalador siguen funcionando tras el cambio de provider.
+## Si en el futuro cambia el modelo de uso
+
+Este hallazgo debería **reabrirse** si DentiPlan pasa a: compartirse entre varias PCs, sincronizar
+o respaldar a la nube, correr sobre una carpeta de red, o alojar datos de más de un consultorio.
+En cualquiera de esos escenarios el modelo de amenaza cambia y el cifrado vuelve a ser exigible.
+La vía canónica sería SQLCipher (AES-256) vía
+`Microsoft.EntityFrameworkCore.Sqlite.Core` + `SQLitePCLRaw.bundle_e_sqlcipher`, con un plan
+explícito de migración de las bases planas existentes (`PRAGMA rekey` / `sqlcipher_export`).

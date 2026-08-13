@@ -105,9 +105,14 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
   válido y queda a favor del cliente, no se deja un "-X" implícito.
 
 ### Documented (decisión de negocio / no implementado)
-- **ID-016:** cifrado de la base de datos (datos de pacientes en claro, Ley 25.326). Se dejó
-  como hallazgo documentado a la espera de definir la infraestructura de claves. Véase
-  `docs/AUDITORIA-ID016-CIFRADO.md`. La opción canónica futura es SQLCipher (AES-256).
+- **ID-016 / ID-035 (cifrado de la DB):** **descartado por decisión de producto.** DentiPlan es
+  una app local mono-usuario instalada en la PC del consultorio: la base nunca sale del equipo,
+  no hay red ni servidor. En ese modelo de amenaza el cifrado a nivel de app no agrega
+  protección real (quien accede a esa PC accede a la sesión donde la app descifra), pero sí
+  agrega riesgo de dejar al cliente sin sus datos (DPAPI muere al reinstalar Windows o cambiar
+  de PC; una passphrase se puede olvidar sin recuperación). La protección en reposo queda
+  delegada a **BitLocker** / cifrado de disco del sistema operativo. Véase
+  `docs/AUDITORIA-ID016-CIFRADO.md`. Se reabre si el producto pasa a red, nube o multi-consultorio.
 - **ID-021:** ubicación de `aranceles.json`. El usuario decidió **no moverlo** al perfil del
   usuario; sigue junto al ejecutable (portable). Pero por ID-024 el **perfil
   (`%LocalAppData%\DentiPlan\aranceles.json`) es la fuente de verdad** cuando el usuario edita
@@ -125,15 +130,16 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
   (0 clientes/0 presupuestos/0 pagos) sin `error.log`, y restaura los datos de dev intactos.
 
 ### Not included in this release (decision documented)
-- **ID-016 (cifrado SQLCipher/DPAPI):** se dejó FUERA de este release a propósito. El código
-  (DpapiDbKeyProvider/IDbKeyProvider + `Password=` en la connection string) está aislado en
-  `ID016-cifrado-pendiente/` y NO compila en el build. Motivo: rompería el despliegue. El
-  `BudgetDbContext` usa EF Core + `Microsoft.EntityFrameworkCore.Sqlite` (sin sqlcipher); con
-  `Password=` activo, `Migrate()` crea la DB sin cifrar la primera vez, pero al 2º arranque la
-  connection string ya trae `Password=` y SQLCipher no abre una DB plana → la app no arranca en
-  la PC del cliente (ni en la de dev). Para activarlo bien hay que: (a) registrar el bundle
-  sqlcipher en EF, (b) cifrar la DB de dev in-place (`PRAGMA rekey`), y (c) migrar la DB de cada
-  cliente existente. Se retoma como trabajo aparte cuando se priorice seguridad sobre plazo.
+- **ID-016 (cifrado SQLCipher/DPAPI):** quedó fuera de este release y luego se **descartó de
+  forma definitiva** (ver "Documented" arriba y `docs/AUDITORIA-ID016-CIFRADO.md`). El código
+  exploratorio (`DpapiDbKeyProvider`/`IDbKeyProvider` + `Password=` en la connection string)
+  vivía aislado en `ID016-cifrado-pendiente/`, fuera del build, y **se eliminó** al cerrar la
+  decisión. Motivo técnico registrado: el `BudgetDbContext` usa EF Core +
+  `Microsoft.EntityFrameworkCore.Sqlite` (sin sqlcipher); con `Password=` activo, `Migrate()`
+  crea la DB sin cifrar la primera vez, pero al 2º arranque la connection string ya trae
+  `Password=` y SQLCipher no abre una DB plana → la app no arranca ni en la PC del cliente ni en
+  la de dev. Reactivarlo exigiría registrar el bundle sqlcipher en EF, cifrar la DB in-place
+  (`PRAGMA rekey`) y migrar la base de cada cliente existente.
 
 ## [1.0.0] - 2026-08-10
 
