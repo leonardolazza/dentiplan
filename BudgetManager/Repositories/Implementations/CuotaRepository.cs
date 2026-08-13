@@ -30,12 +30,18 @@ namespace BudgetManager.Repositories.Implementations
 
         public async Task<int> SoftDeleteByClienteIdAsync(int clienteId, BudgetDbContext? context = null)
         {
+            // ID-029: misma logica que el cascade centralizado del DbContext (SoftDeleteClienteChildren).
             return await ExecuteAsync(async db =>
             {
-                var presupuestosIds = await db.Presupuestos.Where(p => p.IdCliente == clienteId).Select(p => p.Id).ToListAsync();
-                var list = await db.Cuotas.Where(c => presupuestosIds.Contains(c.IdPresupuesto)).ToListAsync();
-                foreach (var item in list) db.Cuotas.Remove(item);
-                return await db.SaveChangesAsync();
+                var presupuestosIds = await db.Presupuestos
+                    .IgnoreQueryFilters()
+                    .Where(p => p.IdCliente == clienteId)
+                    .Select(p => p.Id).ToListAsync();
+                if (presupuestosIds.Count == 0) return 0;
+                return await db.Cuotas
+                    .IgnoreQueryFilters()
+                    .Where(c => presupuestosIds.Contains(c.IdPresupuesto) && c.Activo)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.Activo, false));
             }, $"Error al desactivar cuotas del cliente ID ({clienteId}).", context);
         }
     }

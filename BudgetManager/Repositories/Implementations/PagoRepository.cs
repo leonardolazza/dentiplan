@@ -102,12 +102,19 @@ namespace BudgetManager.Repositories.Implementations
 
         public async Task<int> SoftDeleteByClienteIdAsync(int clienteId, BudgetDbContext? context = null)
         {
+            // ID-029: misma logica que el cascade centralizado del DbContext
+            // (SoftDeleteClienteChildren): ExecuteUpdate sobre las filas Activas, sin materializar.
             return await ExecuteAsync(async db =>
             {
-                var presupuestosIds = await db.Presupuestos.Where(p => p.IdCliente == clienteId).Select(p => p.Id).ToListAsync();
-                var list = await db.Pagos.Where(p => presupuestosIds.Contains(p.IdPresupuesto)).ToListAsync();
-                foreach (var item in list) db.Pagos.Remove(item);
-                return await db.SaveChangesAsync();
+                var presupuestosIds = await db.Presupuestos
+                    .IgnoreQueryFilters()
+                    .Where(p => p.IdCliente == clienteId)
+                    .Select(p => p.Id).ToListAsync();
+                if (presupuestosIds.Count == 0) return 0;
+                return await db.Pagos
+                    .IgnoreQueryFilters()
+                    .Where(p => presupuestosIds.Contains(p.IdPresupuesto) && p.Activo)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.Activo, false));
             }, $"Error al desactivar pagos del cliente ID ({clienteId}).", context);
         }
     }

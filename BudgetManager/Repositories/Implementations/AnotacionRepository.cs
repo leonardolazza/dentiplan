@@ -42,7 +42,15 @@ namespace BudgetManager.Repositories.Implementations
             => await InsertInternalAsync(anotacion, context, "Error al guardar anotación.");
 
         public async Task<int> SoftDeleteByClienteIdAsync(int clienteId, BudgetDbContext? context = null)
-            => await SoftDeleteWhereInternalAsync(a => a.IdCliente == clienteId, context,
-                $"Error al desactivar anotaciones del cliente ID ({clienteId}).");
+        {
+            // ID-029: misma logica que el cascade centralizado del DbContext: desactiva solo
+            // las anotaciones Activas del cliente, sin materializar entidades.
+            return await ExecuteAsync(async db =>
+                await db.Anotaciones
+                    .IgnoreQueryFilters()
+                    .Where(a => a.IdCliente == clienteId && a.Activo)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.Activo, false)),
+                $"Error al desactivar anotaciones del cliente ID ({clienteId}).", context);
+        }
     }
 }

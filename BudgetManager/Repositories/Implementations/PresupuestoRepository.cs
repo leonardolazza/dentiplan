@@ -118,8 +118,15 @@ namespace BudgetManager.Repositories.Implementations
             => await SoftDeleteInternalAsync(id, context, $"Error al desactivar presupuesto ID ({id}).");
 
         public async Task<int> SoftDeleteByClienteIdAsync(int clienteId, BudgetDbContext? context = null)
-            => await SoftDeleteWhereInternalAsync(p => p.IdCliente == clienteId, context,
-                $"Error al desactivar presupuestos del cliente ID ({clienteId}).");
+        {
+            // ID-029: misma logica que el cascade centralizado del DbContext.
+            return await ExecuteAsync(async db =>
+                await db.Presupuestos
+                    .IgnoreQueryFilters()
+                    .Where(p => p.IdCliente == clienteId && p.Activo)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.Activo, false)),
+                $"Error al desactivar presupuestos del cliente ID ({clienteId}).", context);
+        }
 
         public async Task<IEnumerable<PresupuestoDetalleDto>> GetByClienteIdAsync(int clienteId, BudgetDbContext? context = null)
         {
