@@ -31,7 +31,10 @@ namespace BudgetManager.Models.Data
                 // SQLite embebida: la BD vive en el perfil del usuario (AppPaths.DatabasePath).
                 // Asegurar que el directorio exista (SQLite no lo crea automáticamente).
                 AppPaths.EnsureDirectories();
-                optionsBuilder.UseSqlite(DatabaseConfig.ConnectionString);
+                // ID-027: habilita foreign_keys en cada conexion (SQLite las desactiva por defecto).
+                optionsBuilder
+                    .UseSqlite(DatabaseConfig.ConnectionString)
+                    .AddInterceptors(new SqliteForeignKeysInterceptor());
             }
         }
 
