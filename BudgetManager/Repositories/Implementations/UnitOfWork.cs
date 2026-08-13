@@ -18,7 +18,7 @@ namespace BudgetManager.Repositories.Implementations
         private IDbContextTransaction? _transaction;
         private bool _disposed;
 
-        /// <summary>Crea una unidad de trabajo con la configuración por defecto (SQL Server).</summary>
+        /// <summary>Crea una unidad de trabajo con la configuración por defecto (SQLite embebida).</summary>
         public UnitOfWork() : this(new BudgetDbContext())
         {
         }
