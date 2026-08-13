@@ -46,7 +46,10 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Files]
 ; App self-contained (runtime .NET embebido). No requiere .NET ni SQL Server instalados.
-Source: "publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; ID-026: defensa en profundidad — NUNCA empaquetar la base de datos, ni archivos WAL/SHM,
+; ni las carpetas Backups/logs. La BD se crea vacía en el perfil del usuario (%LocalAppData%\DentiPlan)
+; al primer arranque; empaquetar un .db arrastraría los datos del equipo de desarrollo al cliente.
+Source: "publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "Backups\* logs\* *.db *.shm *.wal"
 ; Icono del logo para los accesos directos
 Source: "BudgetManager\Recursos\LogoDentiPlan.ico"; DestDir: "{app}"; Flags: ignoreversion
 

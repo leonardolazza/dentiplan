@@ -14,8 +14,14 @@ namespace BudgetManager
         /// <summary>Directorio del ejecutable (donde reside el .exe / ensamblado).</summary>
         public static string BaseDir => AppContext.BaseDirectory;
 
-        public static string BackupsDir => Path.Combine(BaseDir, "Backups");
-        public static string LogsDir => Path.Combine(BaseDir, "logs");
+        // ID-026: los backups y los logs viven en el perfil del usuario (%LocalAppData%\DentiPlan),
+        // NO junto al ejecutable. En una instalación típica el .exe queda en C:\Program Files, donde
+        // el usuario común NO tiene permiso de escritura: dejar estas carpetas en BaseDir hacía que
+        // los backups y los logs fallaran en silencio en la PC del cliente. Esto es consistente con
+        // la DB y los aranceles (que ya viven en el perfil) y garantiza que TODO lo persistente sea
+        // escribible sin importar dónde se instale la app.
+        public static string BackupsDir => Path.Combine(DatabaseDir, "Backups");
+        public static string LogsDir => Path.Combine(DatabaseDir, "logs");
         public static string ErrorLogPath => Path.Combine(LogsDir, "error.log");
         public static string RepErrorPath => Path.Combine(LogsDir, "rep_err.txt");
 

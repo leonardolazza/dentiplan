@@ -17,9 +17,10 @@ namespace BudgetManager.Tests
         [Fact]
         public void RegistrarLog_escribe_entrada_en_logs_error_log()
         {
-            var baseDir = AppContext.BaseDirectory;
-            var logDir = Path.Combine(baseDir, "logs");
-            var logPath = Path.Combine(logDir, "error.log");
+            // ID-026: el log vive en el perfil del usuario (AppPaths.LogsDir), no en BaseDir,
+            // para que sea escribible incluso si la app se instala en C:\Program Files.
+            var logDir = AppPaths.LogsDir;
+            var logPath = AppPaths.ErrorLogPath;
 
             if (File.Exists(logPath)) File.Delete(logPath);
 

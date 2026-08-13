@@ -102,8 +102,12 @@ aranceles.json
 Presupuestos_Generados/
 *_generado.pdf
 
-## ── Instalador (excepción: versionar el setup para distribuir) ──
-!installer/DentiPlan-Setup.exe
+## ── Instalador (excepción: versionar el setup + zip de distribución) ──
+## El *.exe de arriba ignora todos los .exe; aca se vuelven a incluir los artefactos
+## de distribución para poder entregarlos por git. NO versionar publish/ (es el build
+## self-contained de ~150MB, se regenera con dotnet publish).
+!Distribucion/DentiPlan-1.1.0/DentiPlan-Setup-1.1.0.exe
+!Distribucion/DentiPlan-1.1.0/DentiPlan-Portable-1.1.0.zip
 
 ## Resultados de publicacion (dotnet publish) — NO versionar (binarios self-contained ~150MB)
 publish/

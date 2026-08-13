@@ -113,6 +113,27 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
   (`%LocalAppData%\DentiPlan\aranceles.json`) es la fuente de verdad** cuando el usuario edita
   precios (especialmente en Program Files, donde el exe es de solo-lectura): se lee primero y
   el exe queda como plantilla base. Así los edits del usuario nunca se pierden.
+- **ID-026 (despliegue a otra PC):** `BackupsDir` y `LogsDir` apuntaban a `BaseDir` (junto al
+  .exe). En una instalación en `C:\Program Files` el usuario común **no puede escribir** ahí,
+  así que los backups y los logs fallaban en silencio en la PC del cliente. Ahora ambos viven en
+  `%LocalAppData%\DentiPlan` (junto a la DB y los aranceles), que siempre es escribible,
+  consistente con la decisión de diseño de ID-024. Además se limpió la fuga de datos: el
+  `publish/` traía `Backups/BudgetManager_20260812_0158.db` — la **base de datos real de
+  desarrollo** — que se empaquetaba en el instalador y el zip portable; se regeneró `publish`
+  self-contained limpio y `DentiPlan.iss` ahora excluye `*.db/*.shm/*.wal` y las carpetas
+  `Backups/`/`logs/`. Verificado: smoke test en perfil vacío arranca la app, crea la DB vacía
+  (0 clientes/0 presupuestos/0 pagos) sin `error.log`, y restaura los datos de dev intactos.
+
+### Not included in this release (decision documented)
+- **ID-016 (cifrado SQLCipher/DPAPI):** se dejó FUERA de este release a propósito. El código
+  (DpapiDbKeyProvider/IDbKeyProvider + `Password=` en la connection string) está aislado en
+  `ID016-cifrado-pendiente/` y NO compila en el build. Motivo: rompería el despliegue. El
+  `BudgetDbContext` usa EF Core + `Microsoft.EntityFrameworkCore.Sqlite` (sin sqlcipher); con
+  `Password=` activo, `Migrate()` crea la DB sin cifrar la primera vez, pero al 2º arranque la
+  connection string ya trae `Password=` y SQLCipher no abre una DB plana → la app no arranca en
+  la PC del cliente (ni en la de dev). Para activarlo bien hay que: (a) registrar el bundle
+  sqlcipher en EF, (b) cifrar la DB de dev in-place (`PRAGMA rekey`), y (c) migrar la DB de cada
+  cliente existente. Se retoma como trabajo aparte cuando se priorice seguridad sobre plazo.
 
 ## [1.0.0] - 2026-08-10
 
