@@ -18,17 +18,30 @@ namespace BudgetManager.Services.Implementations
     /// </summary>
     public class BackupService : IBackupService
     {
+        /// <summary>
+        /// Cantidad de backups (.db) que se conservan en la carpeta Backups/. El backup corre
+        /// en cada cierre de la app, asi que sin un limite la carpeta del cliente crece sin
+        /// fin (M-01). Con 20 se cubre mas de un mes de uso diario intenso.
+        /// </summary>
+        public const int MaxBackupsPorDefecto = 20;
+
         private readonly string _dbSourcePath;
         private readonly string _backupsDir;
+        private readonly int _maxBackups;
 
         /// <summary>
         /// Constructor por defecto: usa la base de datos real de la app (AppPaths.DatabasePath)
         /// y la carpeta Backups/. Los parametros opcionales permiten inyectar rutas en tests.
         /// </summary>
-        public BackupService(string? dbSourcePath = null, string? backupsDir = null)
+        /// <param name="maxBackups">
+        /// Copias .db a conservar; las mas antiguas se purgan tras cada backup. Un valor &lt;= 0
+        /// desactiva la purga (conserva todo).
+        /// </param>
+        public BackupService(string? dbSourcePath = null, string? backupsDir = null, int maxBackups = MaxBackupsPorDefecto)
         {
             _dbSourcePath = dbSourcePath ?? AppPaths.DatabasePath;
             _backupsDir = backupsDir ?? AppPaths.BackupsDir;
+            _maxBackups = maxBackups;
         }
 
         /// <summary>
@@ -65,6 +78,7 @@ namespace BudgetManager.Services.Implementations
                 File.Move(temp, destino);
 
                 await EscribirInstructivoAsync(destino);
+                PurgarBackupsAntiguos();
                 return OperationResult<bool>.Ok(true, $"Backup generado en: {destino}");
             }
             catch (Exception ex)
@@ -95,6 +109,46 @@ namespace BudgetManager.Services.Implementations
             catch
             {
                 // El backup prosigue con el .db actual; el WAL podría no estar incluido.
+            }
+        }
+
+        /// <summary>
+        /// Conserva las <see cref="_maxBackups"/> copias .db mas recientes de la carpeta
+        /// Backups/ y borra las anteriores junto con su instructivo .txt homonimo. Solo mira
+        /// archivos con el prefijo "BudgetManager_", de modo que el LEEME.txt general y
+        /// cualquier archivo ajeno quedan intactos. No lanza: la purga es housekeeping y no
+        /// debe invalidar un backup que ya se escribio correctamente.
+        /// </summary>
+        private void PurgarBackupsAntiguos()
+        {
+            if (_maxBackups <= 0) return;
+
+            try
+            {
+                var copias = new DirectoryInfo(_backupsDir)
+                    .GetFiles("BudgetManager_*.db")
+                    .OrderByDescending(f => f.LastWriteTimeUtc)
+                    .Skip(_maxBackups)
+                    .ToList();
+
+                foreach (var copia in copias)
+                {
+                    try
+                    {
+                        var instructivo = Path.ChangeExtension(copia.FullName, ".txt");
+                        if (File.Exists(instructivo)) File.Delete(instructivo);
+                        copia.Delete();
+                    }
+                    catch
+                    {
+                        // Un archivo bloqueado (antivirus, explorador abierto) no debe cortar
+                        // la purga del resto.
+                    }
+                }
+            }
+            catch
+            {
+                // Carpeta inaccesible: el backup ya quedo hecho, no se degrada por la limpieza.
             }
         }
 
