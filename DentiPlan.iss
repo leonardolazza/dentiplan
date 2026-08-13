@@ -8,7 +8,7 @@
 #define MyAppName "DentiPlan"
 #define MyAppVersion "1.1.0"
 #define MyAppPublisher "leonardo lazzaroni"
-#define MyAppExeName "BudgetManager.exe"
+#define MyAppExeName "DentiPlan.exe"
 
 [Setup]
 AppId={{8F3C2A1B-6E49-4D2C-9B7A-1C5D0E3F2A8B}
