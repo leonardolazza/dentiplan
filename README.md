@@ -52,11 +52,17 @@ dotnet publish BudgetManager/BudgetManager.csproj -c Release -r win-x64 --self-c
 # 2) Compilar el instalador con Inno Setup
 #    (ISCC.exe debe estar en el PATH o en 'C:\Program Files (x86)\Inno Setup 6')
 ISCC.exe DentiPlan.iss
-# Genera: installer/DentiPlan-Setup.exe
+# Genera: installer/DentiPlan-Setup-<version>.exe
 ```
 
 El instalador copia la app self-contained y crea accesos directos. No requiere SQL Server
 ni .NET instalados en la máquina destino.
+
+> **Los artefactos de distribución no se versionan.** `publish/`, `installer/` y
+> `Distribucion/` están en `.gitignore`: son entregables regenerables (~115 MB por
+> release) y los binarios no delta-comprimen, así que inflarían el repo de forma
+> permanente. Se reconstruyen con los dos comandos de arriba y se entregan por fuera
+> de git (GitHub Release, Drive o USB).
 
 ## Usage
 

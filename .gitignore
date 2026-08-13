@@ -102,18 +102,18 @@ aranceles.json
 Presupuestos_Generados/
 *_generado.pdf
 
-## ── Instalador (excepción: versionar el setup + zip de distribución) ──
-## El *.exe de arriba ignora todos los .exe; aca se vuelven a incluir los artefactos
-## de distribución para poder entregarlos por git. NO versionar publish/ (es el build
-## self-contained de ~150MB, se regenera con dotnet publish).
-!Distribucion/DentiPlan-1.1.0/DentiPlan-Setup-1.1.0.exe
-!Distribucion/DentiPlan-1.1.0/DentiPlan-Portable-1.1.0.zip
+## ── Artefactos de distribución (NO se versionan) ──
+## El instalador y el portable son ENTREGABLES, no código: ~115MB por release que
+## inflan el repo de forma permanente (git guarda cada version para siempre y los
+## binarios no delta-comprimen). Se regeneran cuando hagan falta con:
+##   dotnet publish BudgetManager/BudgetManager.csproj -c Release -r win-x64 --self-contained true -o publish
+##   ISCC.exe DentiPlan.iss
+## y se entregan por fuera de git (Drive, USB, GitHub Release).
+Distribucion/
+installer/
 
 ## Resultados de publicacion (dotnet publish) — NO versionar (binarios self-contained ~150MB)
 publish/
-
-## Instalador: versionar solo el .exe; el .zip es duplicado del artefacto
-installer/DentiPlan-Setup.zip
 
 ## graphify: grafo regenerable, no versionar
 graphify-out/
