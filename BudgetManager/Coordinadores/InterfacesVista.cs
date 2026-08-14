@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using BudgetManager.Models.DTOs;
+using BudgetManager.Services;
 
 namespace BudgetManager.Coordinadores
 {
@@ -21,7 +22,7 @@ namespace BudgetManager.Coordinadores
     public interface IPresupuestoView : IViewBase
     {
         void MostrarListado(PagedResult<PresupuestoDetalleDto> paged);
-        void MostrarAlertas(IEnumerable<PresupuestoDetalleDto> alertas, bool alertasDescartadas);
+        void MostrarAlertas(IEnumerable<GrupoDeudorMes> gruposDeudores, bool alertasDescartadas);
         void LimpiarAlta();
         void InicializarFechasAlta();
         void CargarMesesAlta();

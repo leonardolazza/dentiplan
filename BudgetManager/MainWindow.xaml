@@ -770,8 +770,8 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- 1. BANNER DE ALERTAS DE COBRO DEL MES (Mejorado visualmente como tarjetas de notificación) -->
-                <GroupBox Grid.Row="0" x:Name="grpAlertas" Header="Notificaciones del Mes Actual (Avisos de Falta de Pago)" Margin="0,0,0,12" Visibility="Collapsed" BorderBrush="#ea580c" BorderThickness="1">
+                <!-- 1. DEUDORES AGRUPADOS POR MES (Expanders por mes, mes actual abierto) -->
+                <GroupBox Grid.Row="0" x:Name="grpAlertas" Header="Deudores por Mes" Margin="0,0,0,12" Visibility="Collapsed" BorderBrush="#ea580c" BorderThickness="1">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -779,41 +779,96 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <TextBlock x:Name="lblAlertaInfo" Text="* Se detectaron cobros pendientes en el mes actual." Margin="0,0,0,8" FontWeight="SemiBold" Foreground="#f97316"/>
-                        <!-- ItemsControl para mostrar las alertas como elegantes tarjetas en lugar de DataGrid -->
-                        <ScrollViewer Grid.Row="1" MaxHeight="180" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <TextBlock x:Name="lblAlertaInfo" Text="* Deudores con saldo pendiente, agrupados por mes de aviso." Margin="0,0,0,8" FontWeight="SemiBold" Foreground="#f97316"/>
+                        <!-- ItemsControl: un Expander por mes; el mes actual arranca expandido -->
+                        <ScrollViewer Grid.Row="1" MaxHeight="320" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <ItemsControl x:Name="lstAlertas" Background="Transparent" BorderThickness="0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="#2a1b15" BorderBrush="#ea580c" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8" SnapsToDevicePixels="True">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
+                                        <Border Background="#241a14" BorderBrush="#ea580c" BorderThickness="1" CornerRadius="8" Padding="4" Margin="0,0,0,8">
+                                            <Expander x:Name="expMes" ExpandDirection="Down">
+                                                <Expander.Header>
+                                                    <Grid Margin="4,0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Grid.Column="0" Width="26" Height="26" Background="#431407" CornerRadius="13" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Resumen}" VerticalAlignment="Center" FontWeight="Bold" FontSize="13" Foreground="#ffedd5"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding TotalPendiente, StringFormat={}{0:C2}}" VerticalAlignment="Center" FontWeight="Bold" FontSize="13" Foreground="#f97316" Margin="12,0,0,0" HorizontalAlignment="Right"/>
+                                                    </Grid>
+                                                </Expander.Header>
 
-                                                <!-- Icono de alerta -->
-                                                <Border Grid.Column="0" Width="32" Height="32" Background="#431407" CornerRadius="16" Margin="0,0,12,0" VerticalAlignment="Center">
-                                                    <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                </Border>
+                                                <!-- Deudores del mes: cada uno un Expander con su detalle -->
+                                                <ItemsControl ItemsSource="{Binding Deudores}" Margin="8,4,0,4">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Expander Margin="0,0,0,6" ExpandDirection="Down">
+                                                                <Expander.Header>
+                                                                    <Grid Margin="2,0">
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="*"/>
+                                                                            <ColumnDefinition Width="Auto"/>
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <StackPanel Grid.Column="0" Orientation="Vertical" VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding Cliente}" FontWeight="Bold" FontSize="12" Foreground="#ffedd5"/>
+                                                                            <TextBlock Text="{Binding Descripcion}" FontSize="10" Foreground="#fdba74" TextTrimming="CharacterEllipsis"/>
+                                                                        </StackPanel>
+                                                                        <TextBlock Grid.Column="1" Text="{Binding SaldoRestante, StringFormat={}{0:C2}}" FontWeight="Bold" FontSize="12" Foreground="#f97316" Margin="12,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                                                    </Grid>
+                                                                </Expander.Header>
 
-                                                <!-- Información del deudor -->
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Cliente}" FontWeight="Bold" FontSize="13" Foreground="#ffedd5"/>
-                                                    <TextBlock Text="{Binding Descripcion}" FontSize="11" Foreground="#fdba74" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
-                                                </StackPanel>
-
-                                                <!-- Importe pendiente de cobro -->
-                                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="16,0" HorizontalAlignment="Right">
-                                                    <TextBlock Text="{Binding SaldoRestante, StringFormat={}{0:C2}}" FontWeight="Bold" FontSize="14" Foreground="#f97316" HorizontalAlignment="Right"/>
-                                                    <TextBlock Text="PENDIENTE" FontSize="9" FontWeight="Bold" Foreground="#fdba74" HorizontalAlignment="Right"/>
-                                                </StackPanel>
-
-                                                <!-- Acción rápida para ir a cobrar al editor -->
-                                                <Button Grid.Column="3" Content="Cobrar" Style="{StaticResource BtnTeal}" Width="70" Click="BtnAlertaCobrar_Click" Tag="{Binding Id}"/>
-                                            </Grid>
+                                                                <!-- Detalle desplegable del deudor -->
+                                                                <Border Background="#1b130e" BorderBrush="#7c2d12" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,4,0,0">
+                                                                    <StackPanel>
+                                                                        <Grid>
+                                                                            <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="Auto"/>
+                                                                                <ColumnDefinition Width="*"/>
+                                                                            </Grid.ColumnDefinitions>
+                                                                            <Grid.RowDefinitions>
+                                                                                <RowDefinition Height="Auto"/>
+                                                                                <RowDefinition Height="Auto"/>
+                                                                                <RowDefinition Height="Auto"/>
+                                                                            </Grid.RowDefinitions>
+                                                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Paciente:" FontSize="11" Foreground="#94a3b8" FontWeight="SemiBold"/>
+                                                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Cliente}" FontSize="11" Foreground="#f8fafc"/>
+                                                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Descripción:" FontSize="11" Foreground="#94a3b8" FontWeight="SemiBold"/>
+                                                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Descripcion}" FontSize="11" Foreground="#f8fafc" TextWrapping="Wrap"/>
+                                                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="DNI:" FontSize="11" Foreground="#94a3b8" FontWeight="SemiBold"/>
+                                                                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Dni}" FontSize="11" Foreground="#f8fafc"/>
+                                                                        </Grid>
+                                                                        <Separator Margin="0,8" Background="#7c2d12"/>
+                                                                        <Grid>
+                                                                            <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="*"/>
+                                                                                <ColumnDefinition Width="*"/>
+                                                                                <ColumnDefinition Width="*"/>
+                                                                            </Grid.ColumnDefinitions>
+                                                                            <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+                                                                                <TextBlock Text="TOTAL" FontSize="9" Foreground="#94a3b8" HorizontalAlignment="Center"/>
+                                                                                <TextBlock Text="{Binding MontoTotal, StringFormat={}{0:C2}}" FontSize="12" FontWeight="Bold" Foreground="#f8fafc" HorizontalAlignment="Center"/>
+                                                                            </StackPanel>
+                                                                            <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                                                                                <TextBlock Text="PAGADO" FontSize="9" Foreground="#94a3b8" HorizontalAlignment="Center"/>
+                                                                                <TextBlock Text="{Binding TotalPagado, StringFormat={}{0:C2}}" FontSize="12" FontWeight="Bold" Foreground="#5eead4" HorizontalAlignment="Center"/>
+                                                                            </StackPanel>
+                                                                            <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+                                                                                <TextBlock Text="PENDIENTE" FontSize="9" Foreground="#94a3b8" HorizontalAlignment="Center"/>
+                                                                                <TextBlock Text="{Binding SaldoRestante, StringFormat={}{0:C2}}" FontSize="12" FontWeight="Bold" Foreground="#f97316" HorizontalAlignment="Center"/>
+                                                                            </StackPanel>
+                                                                        </Grid>
+                                                                        <Button Content="Cobrar" Style="{StaticResource BtnTeal}" Width="80" Margin="0,10,0,0" HorizontalAlignment="Right" Click="BtnAlertaCobrar_Click" Tag="{Binding Id}"/>
+                                                                    </StackPanel>
+                                                                </Border>
+                                                            </Expander>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </Expander>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

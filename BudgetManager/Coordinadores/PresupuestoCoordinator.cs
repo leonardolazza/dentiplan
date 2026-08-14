@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using BudgetManager.Controllers;
 using BudgetManager.Controllers.Interfaces;
 using BudgetManager.Models.DTOs;
+using BudgetManager.Services;
 
 namespace BudgetManager.Coordinadores
 {
@@ -20,7 +21,7 @@ namespace BudgetManager.Coordinadores
         private int _pageSize = 10;
         private int _totalPages = 1;
 
-        private List<PresupuestoDetalleDto> _ultimasAlertas = new();
+        private List<GrupoDeudorMes> _ultimosGrupos = new();
         private bool _alertasDescartadas = false;
 
         public PresupuestoCoordinator(IPresupuestoController presupuestoController, IPresupuestoView view)
@@ -80,31 +81,32 @@ namespace BudgetManager.Coordinadores
 
         public async Task CargarAlertasAsync()
         {
-            var result = await _presupuestoController.GetAlertasMesActualAsync();
+            // Opción 1 del pedido: deudores agrupados por mes (MesAviso), todos los meses.
+            // Traemos el listado general (todos los presupuestos activos) y filtramos/agrupamos
+            // los que tienen saldo pendiente en el coordinador -> la vista solo pinta.
+            var result = await _presupuestoController.GetListadoGeneralAsync();
             if (!result.Success || result.Data == null)
             {
                 if (result != null && !string.IsNullOrEmpty(result.Message))
-                    _view.MostrarError($"Error al cargar alertas de deudores: {result.Message}", "Error de Sistema");
+                    _view.MostrarError($"Error al cargar deudores por mes: {result.Message}", "Error de Sistema");
                 return;
             }
 
-            _ultimasAlertas = result.Data
-                .Where(a => a != null && a.SaldoRestante > 0.01m)
-                .ToList()!;
+            _ultimosGrupos = AgrupadorDeudores.AgruparPorMes(result.Data, DateTime.Now.Month);
 
-            _view.MostrarAlertas(_ultimasAlertas, _alertasDescartadas);
+            _view.MostrarAlertas(_ultimosGrupos, _alertasDescartadas);
         }
 
         public void VerAlertasSolicitado()
         {
             _alertasDescartadas = false;
-            _view.MostrarAlertas(_ultimasAlertas, _alertasDescartadas);
+            _view.MostrarAlertas(_ultimosGrupos, _alertasDescartadas);
         }
 
         public void AceptarAlertasSolicitado()
         {
             _alertasDescartadas = true;
-            _view.MostrarAlertas(_ultimasAlertas, _alertasDescartadas);
+            _view.MostrarAlertas(_ultimosGrupos, _alertasDescartadas);
         }
 
         public async Task GuardarUnificadoAsync()

@@ -30,6 +30,8 @@ namespace BudgetManager.Tests
             var pr = new PagedResult<PresupuestoDetalleDto>(Listado, Listado.Count, pageNumber, pageSize);
             return Task.FromResult(OperationResult<PagedResult<PresupuestoDetalleDto>>.Ok(pr));
         }
+        public Task<OperationResult<IEnumerable<PresupuestoDetalleDto>>> GetListadoGeneralAsync()
+            => Task.FromResult(OperationResult<IEnumerable<PresupuestoDetalleDto>>.Ok(new List<PresupuestoDetalleDto>(Listado)));
         public Task<OperationResult<IEnumerable<PresupuestoDetalleDto>>> GetAlertasMesActualAsync()
             => Task.FromResult(OperationResult<IEnumerable<PresupuestoDetalleDto>>.Ok(Alertas));
         public Task<OperationResult<int>> GuardarUnificadoAsync(CreatePresupuestoUnificadoDto dto)
@@ -89,7 +91,7 @@ namespace BudgetManager.Tests
     {
         public PagedResult<PresupuestoDetalleDto>? UltimoListado;
         public int AlertasMostradas = 0;
-        public List<PresupuestoDetalleDto>? UltimasAlertasMostradas;
+        public List<GrupoDeudorMes>? UltimosGruposMostrados;
         public int VecesLimpiarAlta = 0;
         public int VecesMostrarInfo = 0;
         public int VecesMostrarAdvertencia = 0;
@@ -97,10 +99,10 @@ namespace BudgetManager.Tests
         public CreatePresupuestoUnificadoDto DatoAltaDevuelto = new CreatePresupuestoUnificadoDto();
 
         public void MostrarListado(PagedResult<PresupuestoDetalleDto> paged) => UltimoListado = paged;
-        public void MostrarAlertas(IEnumerable<PresupuestoDetalleDto> alertas, bool a)
+        public void MostrarAlertas(IEnumerable<GrupoDeudorMes> grupos, bool a)
         {
             AlertasMostradas++;
-            UltimasAlertasMostradas = alertas?.ToList();
+            UltimosGruposMostrados = grupos?.ToList();
         }
         public void LimpiarAlta() => VecesLimpiarAlta++;
         public void InicializarFechasAlta() { }
@@ -249,7 +251,7 @@ namespace BudgetManager.Tests
             // deuda debe excluirlo (no mostrarlo como si debiera plata).
             var controller = new StubPresupuestoController
             {
-                Alertas = new List<PresupuestoDetalleDto>
+                Listado = new List<PresupuestoDetalleDto>
                 {
                     new PresupuestoDetalleDto { Id = 1, MontoTotal = 1000m, TotalPagado = 600m },  // debe 400 -> alerta
                     new PresupuestoDetalleDto { Id = 2, MontoTotal = 1000m, TotalPagado = 1500m }, // pago de mas -> saldo negativo -> NO alerta
@@ -260,9 +262,11 @@ namespace BudgetManager.Tests
 
             await coord.CargarAlertasAsync();
 
-            view.UltimasAlertasMostradas.Should().NotBeNull();
-            view.UltimasAlertasMostradas.Should().HaveCount(1, "el de pago de mas no es deuda");
-            view.UltimasAlertasMostradas![0].Id.Should().Be(1, "solo el que debe plata queda como alerta");
+            view.UltimosGruposMostrados.Should().NotBeNull();
+            // El de pago de más no es deuda -> no aparece en ningún grupo.
+            view.UltimosGruposMostrados.Should().HaveCount(1, "solo el mes del que debe plata tiene grupo");
+            view.UltimosGruposMostrados![0].Deudores.Should().HaveCount(1, "un solo deudor en ese mes");
+            view.UltimosGruposMostrados![0].Deudores[0].Id.Should().Be(1, "solo el que debe plata queda como alerta");
             // Y el DTO en si refleja la semantica documentada: SaldoRestante negativo.
             new PresupuestoDetalleDto { MontoTotal = 1000m, TotalPagado = 1500m }.SaldoRestante
                 .Should().Be(-500m, "SaldoRestante es crudo y puede ser negativo (pago de mas)");

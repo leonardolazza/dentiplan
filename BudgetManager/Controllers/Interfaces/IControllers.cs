@@ -10,6 +10,7 @@ namespace BudgetManager.Controllers.Interfaces
     public interface IPresupuestoController
     {
         Task<OperationResult<PagedResult<PresupuestoDetalleDto>>> GetDetallesPagedAsync(int pageNumber, int pageSize);
+        Task<OperationResult<IEnumerable<PresupuestoDetalleDto>>> GetListadoGeneralAsync();
         Task<OperationResult<IEnumerable<PresupuestoDetalleDto>>> GetAlertasMesActualAsync();
         Task<OperationResult<int>> GuardarUnificadoAsync(CreatePresupuestoUnificadoDto dto);
         Task<OperationResult<PresupuestoDto?>> GetByIdAsync(int id);

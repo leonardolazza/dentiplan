@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Microsoft.Win32;
 using BudgetManager.Controllers;
 using BudgetManager.Coordinadores;
@@ -325,17 +326,36 @@ namespace BudgetManager
             dgvPresupuestos.ItemsSource = filtered;
         }
 
-        public void MostrarAlertas(IEnumerable<PresupuestoDetalleDto> alertas, bool alertasDescartadas)
+        public void MostrarAlertas(IEnumerable<GrupoDeudorMes> gruposDeudores, bool alertasDescartadas)
         {
             if (lstAlertas == null) return;
-            int deudasActivas = alertas?.Count() ?? 0;
-            lstAlertas.ItemsSource = alertas?.ToList();
+            var grupos = gruposDeudores?.ToList() ?? new List<GrupoDeudorMes>();
+            int deudasActivas = grupos.Sum(g => g.Deudores.Count);
+            lstAlertas.ItemsSource = grupos;
+
+            // Aplicar expansion inicial: el mes actual abierto, los demas colapsados.
+            // El binding de IsExpanded no se aplica de forma fiable en expanders generados
+            // por ItemsControl, asi que lo forzamos por codigo tras generar los contenedores.
+            if (deudasActivas > 0)
+            {
+                lstAlertas.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    foreach (var item in lstAlertas.Items)
+                    {
+                        var container = lstAlertas.ItemContainerGenerator.ContainerFromItem(item) as FrameworkElement;
+                        if (container == null) continue;
+                        var expander = FindVisualChild<Expander>(container, "expMes");
+                        if (expander != null && item is GrupoDeudorMes g)
+                            expander.IsExpanded = g.EsMesActual;
+                    }
+                }), System.Windows.Threading.DispatcherPriority.Loaded);
+            }
 
             if (deudasActivas > 0)
             {
-                if (btnAlertasHeader != null) btnAlertasHeader.Content = $"⚠️ Ver Alertas ({deudasActivas})";
-                if (lblAlertaInfo != null) lblAlertaInfo.Text = $"* Se detectaron {deudasActivas} cobro(s) pendiente(s) este mes.";
-                if (grpAlertas != null) grpAlertas.Header = "⚠️ Notificaciones del Mes Actual (Avisos de Falta de Pago)";
+                if (btnAlertasHeader != null) btnAlertasHeader.Content = $"⚠️ Ver Deudores ({deudasActivas})";
+                if (lblAlertaInfo != null) lblAlertaInfo.Text = $"* Se detectaron {deudasActivas} deudor(es) con saldo pendiente, agrupados por mes.";
+                if (grpAlertas != null) grpAlertas.Header = "⚠️ Deudores por Mes (Avisos de Falta de Pago)";
 
                 if (!alertasDescartadas)
                 {
@@ -363,6 +383,24 @@ namespace BudgetManager
         {
             if (sender is Button btn && btn.Tag is int id)
                 _ = _editorCoordinator.CargarPresupuestoAsync(id);
+        }
+
+        /// <summary>
+        /// Busca de forma recursiva un hijo visual del tipo T con el x:Name indicado.
+        /// Se usa para aplicar IsExpanded a los Expanders generados por el ItemsControl de deudores.
+        /// </summary>
+        private static T? FindVisualChild<T>(DependencyObject parent, string? name = null) where T : DependencyObject
+        {
+            if (parent == null) return null;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T t && (name == null || (child as FrameworkElement)?.Name == name))
+                    return t;
+                var found = FindVisualChild<T>(child, name);
+                if (found != null) return found;
+            }
+            return null;
         }
 
         public void LimpiarAlta()

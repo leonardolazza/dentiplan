@@ -72,4 +72,29 @@ namespace BudgetManager.Models.DTOs
         public CreatePresupuestoDto Presupuesto { get; set; } = new CreatePresupuestoDto();
         public List<CreateCuotaDto> Cuotas { get; set; } = new List<CreateCuotaDto>();
     }
+
+    /// <summary>
+    /// Vista de agrupación de deudores por mes de aviso (<see cref="PresupuestoDetalleDto.MesAviso"/>).
+    /// Se usa para pintar la sección "Deudores" del MainWindow con un Expander por mes.
+    /// </summary>
+    public class GrupoDeudorMes
+    {
+        /// <summary>Número de mes (1-12) según MesAviso del presupuesto.</summary>
+        public int Mes { get; set; }
+
+        /// <summary>Nombre del mes en español ("Enero", "Febrero", ...).</summary>
+        public string MesNombre { get; set; } = string.Empty;
+
+        /// <summary>True si este grupo corresponde al mes actual.</summary>
+        public bool EsMesActual { get; set; }
+
+        /// <summary>Deudores (presupuestos con saldo pendiente) de este mes.</summary>
+        public List<PresupuestoDetalleDto> Deudores { get; set; } = new List<PresupuestoDetalleDto>();
+
+        /// <summary>Total pendiente del mes (suma de <see cref="PresupuestoDetalleDto.SaldoRestante"/>).</summary>
+        public decimal TotalPendiente => Deudores.Sum(d => d.SaldoRestante);
+
+        /// <summary>Texto resumen para el encabezado del Expander: "Enero · 3 deudor(es) · $1.200,00".</summary>
+        public string Resumen => $"{MesNombre} · {Deudores.Count} deudor(es) · {TotalPendiente:C2}";
+    }
 }
