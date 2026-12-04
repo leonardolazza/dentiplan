@@ -1,16 +1,18 @@
 flowchart LR
-    UI["UI WPF (MainWindow)"] -->|eventos| COORD["Coordinadores"]
+    UI["UI WPF\n(MainWindow / Reportes / Aranceles)"] -->|eventos| COORD["Coordinadores\n(PresupuestoCoordinator / EditorCoordinator)"]
     COORD -->|llama| CTRL["Controllers (MVC)"]
     CTRL -->|valida DTOs| VAL["FluentValidation"]
-    CTRL -->|usa| SVC["Services (lógica de negocio)"]
-    SVC -->|repositorios| REPO["Repositories + UnitOfWork"]
+    CTRL -->|usa| SVC["Services\n(Presupuesto / Cliente / Pago / Anotacion)"]
+    SVC -->|repositorios + UoW| REPO["Repositories + UnitOfWork"]
     REPO -->|EF Core| CTX["BudgetDbContext"]
     CTX -->|SQL embebido| DB[("SQLite\n%LocalAppData%\\DentiPlan\\BudgetManager.db")]
 
-    CTRL -->|backup| BAK["BackupService\ncopia .db -> Backups/"]
+    UI -->|menú backup| BAK["BackupService\nBackup / Exportar / Restaurar (WAL + Integrity Check)"]
     BAK --> DB
+
+    COORD -->|exportación| PDF["PresupuestoPdfGenerator\nPresupuesto / Recibo / Historia / Reportes"]
 
     classDef ui fill:#e3f2fd,stroke:#1565c0;
     classDef data fill:#e8f5e9,stroke:#2e7d32;
-    class UI,COORD,CTRL,SVC,REPO,BAK ui;
+    class UI,COORD,CTRL,SVC,REPO,BAK,PDF ui;
     class CTX,DB data;

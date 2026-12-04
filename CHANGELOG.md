@@ -5,6 +5,30 @@ Todas las entradas de cambios notables de este proyecto se documentan en este ar
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.2.0] - 2026-11-24
+
+### Fixed
+- **Migración `AddFechaCreacionPresupuesto` en SQLite sobre bases existentes:** se reemplazó
+  `defaultValueSql: "CURRENT_TIMESTAMP"` en `AddColumn` por un `defaultValue` constante seguido de
+  `UPDATE Presupuestos SET fecha_creacion = datetime('now', 'localtime')`. Evita el error
+  `SQLite Error 1: 'Cannot add a column with non-constant default'` al actualizar instalaciones
+  que ya contaban con presupuestos cargados.
+- **Blindaje de migraciones SQLite (`MigracionFechaCreacionPresupuestoTests`):** se agregaron
+  tests de regresión que aplican todas las migraciones secuencialmente sobre una base con datos
+  reales en las 5 tablas y una guarda que prohíbe `AddColumnOperation` con `DefaultValueSql`
+  no constante en SQLite.
+
+### Added
+- Reutilización de pacientes por DNI con autocompletado de Nombre y Contacto.
+- Carrito de prestaciones (`+ Sumar`) en alta y edición de presupuestos.
+- Ajuste masivo de aranceles por porcentaje y capítulo con redondeo configurable.
+- Medio de pago (*Efectivo*, *Transferencia*, *Tarjeta*), anulación transaccional de pagos,
+  emisión de Recibo de Pago en PDF y desglose por medio de pago en Reportes de Ingresos
+  (con exportación a CSV/Excel y PDF).
+- Configuración de datos y logo del consultorio (`consultorio.json`) para membrete en PDFs.
+- Control de presupuestos vencidos (`FechaCreacion` + `ValidezDias`) con recálculo a aranceles vigentes,
+  Dashboard de KPIs en vivo y restauración verificada de backups (`PRAGMA integrity_check`).
+
 ## [1.1.0] - 2026-08-12
 
 ### Fixed (crítico - bug reportado por el cliente)
