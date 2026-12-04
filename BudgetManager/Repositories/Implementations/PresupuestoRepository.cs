@@ -31,6 +31,9 @@ namespace BudgetManager.Repositories.Implementations
                         Cliente = p.Cliente.Nombre,
                         Contacto = p.Cliente.Contacto,
                         Descripcion = p.Descripcion,
+                        Estado = p.Estado,
+                        ValidezDias = p.ValidezDias ?? 15,
+                        FechaCreacion = p.FechaCreacion,
                         MontoTotal = p.MontoTotal,
                         TotalPagado = p.Pagos.Sum(pg => (decimal?)pg.MontoPagado) ?? 0m,
                         MesAviso = p.MesAviso
@@ -59,6 +62,9 @@ namespace BudgetManager.Repositories.Implementations
                         Cliente = p.Cliente.Nombre,
                         Contacto = p.Cliente.Contacto,
                         Descripcion = p.Descripcion,
+                        Estado = p.Estado,
+                        ValidezDias = p.ValidezDias ?? 15,
+                        FechaCreacion = p.FechaCreacion,
                         MontoTotal = p.MontoTotal,
                         TotalPagado = p.Pagos.Sum(pg => (decimal?)pg.MontoPagado) ?? 0m,
                         MesAviso = p.MesAviso
@@ -84,6 +90,9 @@ namespace BudgetManager.Repositories.Implementations
                         Cliente = p.Cliente.Nombre,
                         Contacto = p.Cliente.Contacto,
                         Descripcion = p.Descripcion,
+                        Estado = p.Estado,
+                        ValidezDias = p.ValidezDias ?? 15,
+                        FechaCreacion = p.FechaCreacion,
                         MontoTotal = p.MontoTotal,
                         TotalPagado = p.Pagos.Sum(pg => (decimal?)pg.MontoPagado) ?? 0m,
                         MesAviso = p.MesAviso
@@ -143,6 +152,9 @@ namespace BudgetManager.Repositories.Implementations
                         Cliente = p.Cliente.Nombre,
                         Contacto = p.Cliente.Contacto,
                         Descripcion = p.Descripcion,
+                        Estado = p.Estado,
+                        ValidezDias = p.ValidezDias ?? 15,
+                        FechaCreacion = p.FechaCreacion,
                         MontoTotal = p.MontoTotal,
                         TotalPagado = p.Pagos.Sum(pg => (decimal?)pg.MontoPagado) ?? 0m,
                         MesAviso = p.MesAviso

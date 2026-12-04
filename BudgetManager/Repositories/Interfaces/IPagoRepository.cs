@@ -15,6 +15,7 @@ namespace BudgetManager.Repositories.Interfaces
         Task<IEnumerable<Pago>> GetByMesAnioAsync(int mes, int anio, BudgetDbContext? context = null);
         Task<IEnumerable<IngresoMensualDto>> GetIngresosPorMesAsync(DateTime desde, DateTime hasta, BudgetDbContext? context = null);
         Task<IEnumerable<PagoDto>> GetByClienteIdAsync(int clienteId, BudgetDbContext? context = null);
+        Task<IEnumerable<PagoDto>> GetByPresupuestoIdAsync(int presupuestoId, BudgetDbContext? context = null);
         Task<int> InsertAsync(Pago pago, BudgetDbContext? context = null);
         Task<int> SoftDeleteAsync(int id, BudgetDbContext? context = null);
         Task<int> SoftDeleteByPresupuestoIdAsync(int presupuestoId, BudgetDbContext? context = null);

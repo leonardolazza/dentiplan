@@ -19,6 +19,7 @@ namespace BudgetManager.Tests
     {
         public List<PresupuestoDetalleDto> Listado = new();
         public List<PresupuestoDetalleDto> Alertas = new();
+        public int VecesGetListadoGeneral = 0;
         public OperationResult<int> ResultadoGuardar = OperationResult<int>.Ok(1, "ok");
         public PresupuestoDto? PresupuestoGetById = new PresupuestoDto { Id = 1, IdCliente = 1, MontoTotal = 1000m, Estado = "Pendiente" };
         public List<CuotaDto> Cuotas = new();
@@ -31,7 +32,10 @@ namespace BudgetManager.Tests
             return Task.FromResult(OperationResult<PagedResult<PresupuestoDetalleDto>>.Ok(pr));
         }
         public Task<OperationResult<IEnumerable<PresupuestoDetalleDto>>> GetListadoGeneralAsync()
-            => Task.FromResult(OperationResult<IEnumerable<PresupuestoDetalleDto>>.Ok(new List<PresupuestoDetalleDto>(Listado)));
+        {
+            VecesGetListadoGeneral++;
+            return Task.FromResult(OperationResult<IEnumerable<PresupuestoDetalleDto>>.Ok(new List<PresupuestoDetalleDto>(Listado)));
+        }
         public Task<OperationResult<IEnumerable<PresupuestoDetalleDto>>> GetAlertasMesActualAsync()
             => Task.FromResult(OperationResult<IEnumerable<PresupuestoDetalleDto>>.Ok(Alertas));
         public Task<OperationResult<int>> GuardarUnificadoAsync(CreatePresupuestoUnificadoDto dto)
@@ -50,10 +54,16 @@ namespace BudgetManager.Tests
 
     internal class StubClienteController : IClienteController
     {
-        public ClienteDto? Cliente = new ClienteDto { Id = 1, Nombre = "Ana", Dni = "123" };
+        public ClienteDto? Cliente = new ClienteDto { Id = 1, Nombre = "Ana", Dni = "123", Contacto = "11-2233" };
         public bool EliminarLlamado = false;
         public Task<OperationResult<ClienteDto?>> GetByIdAsync(int id)
             => Task.FromResult(OperationResult<ClienteDto?>.Ok(Cliente));
+        public Task<OperationResult<ClienteDto?>> GetByDniAsync(string dni)
+        {
+            if (Cliente != null && Cliente.Dni == dni)
+                return Task.FromResult(OperationResult<ClienteDto?>.Ok(Cliente));
+            return Task.FromResult(OperationResult<ClienteDto?>.Fail("no encontrado"));
+        }
         public Task<OperationResult<bool>> EliminarClienteCascadaAsync(int idCliente)
         { EliminarLlamado = true; return Task.FromResult(OperationResult<bool>.Ok(true, "eliminado")); }
     }
@@ -61,9 +71,24 @@ namespace BudgetManager.Tests
     internal class StubPagoController : IPagoController
     {
         public bool RegistrarLlamado = false;
+        public bool AnularLlamado = false;
+        public int UltimoPagoAnuladoId = -1;
+        public string? UltimaModalidadRegistrada;
         public int VecesGetIngresos = 0;
+        public List<PagoDto> PagosPorPresupuesto = new();
         public Task<OperationResult<bool>> RegistrarPagoAsync(CreatePagoDto dto)
-        { RegistrarLlamado = true; return Task.FromResult(OperationResult<bool>.Ok(true, "pago ok")); }
+        {
+            RegistrarLlamado = true;
+            UltimaModalidadRegistrada = dto.Modalidad;
+            return Task.FromResult(OperationResult<bool>.Ok(true, "pago ok"));
+        }
+
+        public Task<OperationResult<bool>> AnularPagoAsync(int idPago)
+        {
+            AnularLlamado = true;
+            UltimoPagoAnuladoId = idPago;
+            return Task.FromResult(OperationResult<bool>.Ok(true, "pago anulado"));
+        }
 
         public Task<OperationResult<IEnumerable<ReporteIngresoDto>>> GetReporteIngresosAsync(int mes, int anio)
             => Task.FromResult(OperationResult<IEnumerable<ReporteIngresoDto>>.Ok(new List<ReporteIngresoDto>()));
@@ -74,6 +99,8 @@ namespace BudgetManager.Tests
         }
         public Task<OperationResult<IEnumerable<PagoDto>>> GetByClienteIdAsync(int clienteId)
             => Task.FromResult(OperationResult<IEnumerable<PagoDto>>.Ok(new List<PagoDto>()));
+        public Task<OperationResult<IEnumerable<PagoDto>>> GetByPresupuestoIdAsync(int presupuestoId)
+            => Task.FromResult(OperationResult<IEnumerable<PagoDto>>.Ok(PagosPorPresupuesto));
     }
 
     internal class StubAnotacionController : IAnotacionController
@@ -90,12 +117,15 @@ namespace BudgetManager.Tests
     internal class StubPresupuestoView : IPresupuestoView
     {
         public PagedResult<PresupuestoDetalleDto>? UltimoListado;
+        public ResumenDashboardDto? UltimoResumenDashboard;
         public int AlertasMostradas = 0;
         public List<GrupoDeudorMes>? UltimosGruposMostrados;
         public int VecesLimpiarAlta = 0;
         public int VecesMostrarInfo = 0;
         public int VecesMostrarAdvertencia = 0;
         public int UltimaPestana = -1;
+        public ClienteDto? UltimoClienteAutocompletado;
+        public int VecesAutocompletarCliente = 0;
         public CreatePresupuestoUnificadoDto DatoAltaDevuelto = new CreatePresupuestoUnificadoDto();
 
         public void MostrarListado(PagedResult<PresupuestoDetalleDto> paged) => UltimoListado = paged;
@@ -104,12 +134,17 @@ namespace BudgetManager.Tests
             AlertasMostradas++;
             UltimosGruposMostrados = grupos?.ToList();
         }
+        public void MostrarResumenDashboard(ResumenDashboardDto resumen) => UltimoResumenDashboard = resumen;
         public void LimpiarAlta() => VecesLimpiarAlta++;
         public void InicializarFechasAlta() { }
         public void CargarMesesAlta() { }
         public void ConectarAutocompletadoTratamientos() { }
-        public void MostrarLogo() { }
         public CreatePresupuestoUnificadoDto LeerDatosAlta() => DatoAltaDevuelto;
+        public void AutocompletarClienteExistente(ClienteDto? cliente)
+        {
+            VecesAutocompletarCliente++;
+            UltimoClienteAutocompletado = cliente;
+        }
         public void MostrarError(string m, string t) { }
         public void MostrarAdvertencia(string m, string t) => VecesMostrarAdvertencia++;
         public void MostrarInfo(string m, string t) => VecesMostrarInfo++;
@@ -121,6 +156,7 @@ namespace BudgetManager.Tests
         public int VecesCargarPresupuesto = 0;
         public int VecesLimpiarEditor = 0;
         public int VecesRecargarAnotaciones = 0;
+        public int VecesRecargarPagos = 0;
         public int VecesMostrarInfo = 0;
         public int VecesMostrarAdvertencia = 0;
         public int VecesMostrarError = 0;
@@ -131,6 +167,7 @@ namespace BudgetManager.Tests
         public string EdicionDniOriginalDevuelto = "123";
         public string EdicionNuevoDniDevuelto = "123";
         public decimal EdicionMontoPagoDevuelto = 50m;
+        public string EdicionModalidadPagoDevuelta = "Transferencia";
         public string EdicionNuevaAnotacionDevuelta = "nueva";
         public UpdatePresupuestoDto DatoEdicionDevuelto = new UpdatePresupuestoDto { Id = 1, IdCliente = 1 };
 
@@ -142,6 +179,7 @@ namespace BudgetManager.Tests
         public void CargarPresupuesto(PresupuestoDto p, ClienteDto? c, IEnumerable<CuotaDto> cuotas, decimal saldo) => VecesCargarPresupuesto++;
         public void LimpiarCamposCuotas() { }
         public void RecargarAnotaciones(IEnumerable<AnotacionDto> notas) => VecesRecargarAnotaciones++;
+        public void RecargarPagos(IEnumerable<PagoDto> pagos) => VecesRecargarPagos++;
         public void SetDniWarningVisible(bool v) { }
         public void LimpiarEditor() => VecesLimpiarEditor++;
         public void LimpiarMontoPago() { }
@@ -151,6 +189,7 @@ namespace BudgetManager.Tests
         public string EdicionDniOriginal => EdicionDniOriginalDevuelto;
         public string EdicionNuevoDni => EdicionNuevoDniDevuelto;
         public decimal EdicionMontoPago => EdicionMontoPagoDevuelto;
+        public string EdicionModalidadPago => EdicionModalidadPagoDevuelta;
         public string EdicionNuevaAnotacion => EdicionNuevaAnotacionDevuelta;
         public EditorPdfInput LeerDatosPdf() => PdfInputForzado ?? new EditorPdfInput();
         public string? MostrarSaveFileDialog(string n) => SaveDialogImpl?.Invoke(n);
@@ -270,6 +309,130 @@ namespace BudgetManager.Tests
             // Y el DTO en si refleja la semantica documentada: SaldoRestante negativo.
             new PresupuestoDetalleDto { MontoTotal = 1000m, TotalPagado = 1500m }.SaldoRestante
                 .Should().Be(-500m, "SaldoRestante es crudo y puede ser negativo (pago de mas)");
+        }
+
+        // ===================== Búsqueda global sobre todas las páginas =====================
+
+        [Fact]
+        public async Task Filtrar_busca_sobre_todos_los_pacientes_de_todas_las_paginas_y_pagina_el_resultado()
+        {
+            var items = new List<PresupuestoDetalleDto>();
+            for (int i = 1; i <= 25; i++)
+            {
+                items.Add(new PresupuestoDetalleDto
+                {
+                    Id = i,
+                    Cliente = i == 22 ? "Roberto PaginaTres" : $"Paciente {i}",
+                    Descripcion = i == 18 ? "Implante Especial" : "Control",
+                    Dni = (30000000 + i).ToString()
+                });
+            }
+
+            var controller = new StubPresupuestoController { Listado = items };
+            var view = new StubPresupuestoView();
+            var coord = new PresupuestoCoordinator(controller, view);
+
+            await coord.CargarInicialAsync();
+
+            // Sin filtro: página 1 de 3 (10 items de 25). Roberto (Id=22) está en la página 3.
+            view.UltimoListado!.Items.Should().HaveCount(10);
+            view.UltimoListado.TotalCount.Should().Be(25);
+            view.UltimoListado.TotalPages.Should().Be(3);
+            view.UltimoListado.Items.Should().NotContain(p => p.Id == 22);
+
+            // Al buscar "Roberto", debe encontrarse aunque estuviera en la página 3.
+            coord.AplicarFiltro("Roberto", "");
+            view.UltimoListado.Items.Should().ContainSingle(p => p.Id == 22 && p.Cliente == "Roberto PaginaTres");
+            view.UltimoListado.TotalCount.Should().Be(1);
+            view.UltimoListado.PageNumber.Should().Be(1);
+
+            // Al buscar por DNI de la página 2 (Id=15 -> DNI 30000015), también lo encuentra.
+            coord.AplicarFiltro("", "30000015");
+            view.UltimoListado.Items.Should().ContainSingle(p => p.Id == 15);
+
+            // Al limpiar el filtro, vuelve a mostrar la página 1 completa (10 de 25).
+            coord.AplicarFiltro("", "");
+            view.UltimoListado.Items.Should().HaveCount(10);
+            view.UltimoListado.TotalCount.Should().Be(25);
+        }
+
+        // ===================== Ordenamiento alfabético de clientes =====================
+
+        [Fact]
+        public async Task CambiarOrden_ordena_alfabeticamente_AZ_y_ZA_sobre_todas_las_paginas_y_vuelve_al_orden_original()
+        {
+            var items = new List<PresupuestoDetalleDto>
+            {
+                new PresupuestoDetalleDto { Id = 3, Cliente = "Carlos Gómez" },
+                new PresupuestoDetalleDto { Id = 2, Cliente = "Ana Torres" },
+                new PresupuestoDetalleDto { Id = 1, Cliente = "Beatriz López" }
+            };
+
+            var controller = new StubPresupuestoController { Listado = items };
+            var view = new StubPresupuestoView();
+            var coord = new PresupuestoCoordinator(controller, view);
+
+            await coord.CargarInicialAsync();
+
+            // Orden por defecto (Recientes / original del repositorio): Id 3, 2, 1
+            view.UltimoListado!.Items.Select(x => x.Cliente).Should().ContainInOrder("Carlos Gómez", "Ana Torres", "Beatriz López");
+
+            // Orden A -> Z
+            coord.CambiarOrden(OrdenClientes.AlfabeticoAsc);
+            view.UltimoListado.Items.Select(x => x.Cliente).Should().ContainInOrder("Ana Torres", "Beatriz López", "Carlos Gómez");
+
+            // Orden Z -> A
+            coord.CambiarOrden(OrdenClientes.AlfabeticoDesc);
+            view.UltimoListado.Items.Select(x => x.Cliente).Should().ContainInOrder("Carlos Gómez", "Beatriz López", "Ana Torres");
+
+            // Volver a Más recientes (Id descendente)
+            coord.CambiarOrden(OrdenClientes.Recientes);
+            view.UltimoListado.Items.Select(x => x.Id).Should().ContainInOrder(3, 2, 1);
+        }
+
+        [Fact]
+        public async Task RefrescarTodoAsync_consulta_GetListadoGeneralAsync_una_sola_vez_y_actualiza_listado_y_alertas()
+        {
+            var controller = new StubPresupuestoController
+            {
+                Listado = new List<PresupuestoDetalleDto>
+                {
+                    new PresupuestoDetalleDto { Id = 1, Cliente = "Ana", MontoTotal = 1000m, TotalPagado = 400m, MesAviso = 5 }
+                }
+            };
+            var view = new StubPresupuestoView();
+            var coord = new PresupuestoCoordinator(controller, view);
+
+            await coord.RefrescarTodoAsync();
+
+            controller.VecesGetListadoGeneral.Should().Be(1,
+                "RefrescarTodoAsync debe reutilizar el listado general para calcular alertas sin consultar SQLite dos veces");
+            view.UltimoListado.Should().NotBeNull();
+            view.UltimoListado!.Items.Should().HaveCount(1);
+            view.AlertasMostradas.Should().Be(1);
+            view.UltimosGruposMostrados.Should().HaveCount(1);
+        }
+
+        [Fact]
+        public async Task BuscarClienteExistentePorDniAsync_autocompleta_cuando_existe_y_limpia_cuando_no_existe()
+        {
+            var pCtl = new StubPresupuestoController();
+            var cCtl = new StubClienteController
+            {
+                Cliente = new ClienteDto { Id = 10, Nombre = "Laura Méndez", Dni = "35111222", Contacto = "11-5555-6666" }
+            };
+            var view = new StubPresupuestoView();
+            var coord = new PresupuestoCoordinator(pCtl, view, cCtl);
+
+            // DNI existente -> autocompleta cliente en la vista
+            await coord.BuscarClienteExistentePorDniAsync("35111222");
+            view.UltimoClienteAutocompletado.Should().NotBeNull();
+            view.UltimoClienteAutocompletado!.Nombre.Should().Be("Laura Méndez");
+            view.UltimoClienteAutocompletado.Contacto.Should().Be("11-5555-6666");
+
+            // DNI nuevo/inexistente -> pasa null para ocultar aviso de paciente existente
+            await coord.BuscarClienteExistentePorDniAsync("99999999");
+            view.UltimoClienteAutocompletado.Should().BeNull();
         }
     }
 }

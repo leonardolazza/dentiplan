@@ -44,6 +44,7 @@ namespace BudgetManager.Services.Implementations
                 Estado = p.Estado,
                 Doctor = p.Doctor,
                 ValidezDias = p.ValidezDias ?? 15,
+                FechaCreacion = p.FechaCreacion,
                 Activo = p.Activo
             };
         }

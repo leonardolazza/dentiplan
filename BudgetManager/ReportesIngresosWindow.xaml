@@ -7,16 +7,16 @@
         Title="Reporte de Ingresos" Height="640" Width="900"
         Icon="pack://application:,,,/Recursos/LogoDentiPlan.ico"
         WindowStartupLocation="CenterScreen"
-        Background="#0f172a" Foreground="#f8fafc" FontFamily="Segoe UI">
+        Background="#f1f5f9" Foreground="#0f172a" FontFamily="Segoe UI">
 
     <Window.Resources>
         <!-- Colores -->
-        <SolidColorBrush x:Key="TextSecondary" Color="#94a3b8"/>
+        <SolidColorBrush x:Key="TextSecondary" Color="#475569"/>
         <SolidColorBrush x:Key="AccentTeal" Color="#0d9488"/>
         <SolidColorBrush x:Key="AccentTealHover" Color="#14b8a6"/>
         <SolidColorBrush x:Key="AccentBlue" Color="#2563eb"/>
         <SolidColorBrush x:Key="AccentBlueHover" Color="#3b82f6"/>
-        <SolidColorBrush x:Key="BorderBrushDefault" Color="#475569"/>
+        <SolidColorBrush x:Key="BorderBrushDefault" Color="#cbd5e1"/>
 
         <Style x:Key="BtnTeal" TargetType="Button">
             <Setter Property="Background" Value="#0d9488"/>
@@ -43,7 +43,8 @@
                                 <Setter TargetName="border" Property="Background" Value="#0f766e"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="border" Property="Background" Value="#475569"/>
+                                <Setter TargetName="border" Property="Background" Value="#cbd5e1"/>
+                                <Setter Property="Foreground" Value="#64748b"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -68,8 +69,9 @@
         </Style>
 
         <Style TargetType="GroupBox">
-            <Setter Property="Foreground" Value="#f8fafc"/>
-            <Setter Property="BorderBrush" Value="#475569"/>
+            <Setter Property="Foreground" Value="#0f172a"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="BorderBrush" Value="#cbd5e1"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Margin" Value="0,0,0,10"/>
             <Setter Property="Template">
@@ -83,7 +85,7 @@
                             <Border Grid.Row="0" Margin="0,0,0,5">
                                 <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" Margin="4,0,0,0"/>
                             </Border>
-                            <Border Grid.Row="1" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Background="#1e293b" Padding="12">
+                            <Border Grid.Row="1" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Background="#ffffff" Padding="12" TextBlock.FontWeight="Normal">
                                 <ContentPresenter/>
                             </Border>
                         </Grid>
@@ -102,27 +104,43 @@
         </Grid.RowDefinitions>
 
         <!-- Selector de período -->
-        <Border Grid.Row="0" Background="#334155" CornerRadius="8" Padding="12" Margin="0,0,0,10" BorderBrush="#475569" BorderThickness="1">
+        <Border Grid.Row="0" Background="#ffffff" CornerRadius="8" Padding="12" Margin="0,0,0,10" BorderBrush="#cbd5e1" BorderThickness="1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="160"/>
+                    <ColumnDefinition Width="150"/>
                     <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="100"/>
+                    <ColumnDefinition Width="95"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Grid.Column="0" Text="Mes:" Foreground="#94a3b8" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"/>
+                <TextBlock Grid.Column="0" Text="Mes:" Foreground="#475569" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"/>
                 <ComboBox Grid.Column="1" x:Name="cmbReporteMes" Height="30"/>
 
-                <TextBlock Grid.Column="2" Text="Año:" Foreground="#94a3b8" VerticalAlignment="Center" Margin="12,0,8,0" FontSize="12"/>
+                <TextBlock Grid.Column="2" Text="Año:" Foreground="#475569" VerticalAlignment="Center" Margin="12,0,8,0" FontSize="12"/>
                 <ComboBox Grid.Column="3" x:Name="cmbReporteAnio" Height="30"/>
 
-                <Button Grid.Column="5" x:Name="btnGenerarReporte" Style="{StaticResource BtnTeal}" Height="36" Padding="16,8" Click="BtnGenerarReporte_Click">
+                <Button Grid.Column="5" x:Name="btnGenerarReporte" Style="{StaticResource BtnTeal}" Height="36" Padding="14,8" Margin="0,0,8,0" Click="BtnGenerarReporte_Click">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE9F9;"/>
                         <TextBlock Text="Generar Reporte" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="6" x:Name="btnExportarCsv" Style="{StaticResource BtnTeal}" Background="#475569" Height="36" Padding="12,8" Margin="0,0,8,0" Click="BtnExportarCsv_Click" ToolTip="Exportar planilla a CSV (compatible con Excel)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE74E;"/>
+                        <TextBlock Text="Exportar Excel (CSV)" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="7" x:Name="btnExportarPdf" Style="{StaticResource BtnBlue}" Height="36" Padding="12,8" Click="BtnExportarPdf_Click" ToolTip="Exportar reporte mensual a PDF">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE132;"/>
+                        <TextBlock Text="Exportar PDF" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
             </Grid>
@@ -130,7 +148,7 @@
 
         <!-- Gráfico de evolución de ingresos (WPF nativo, sin dependencias) -->
         <GroupBox Grid.Row="1" Header="EVOLUCIÓN DE INGRESOS (ÚLTIMOS 12 MESES)">
-            <Canvas x:Name="graficoCanvas" Background="#1e293b" Margin="0">
+            <Canvas x:Name="graficoCanvas" Background="#ffffff" Margin="0">
                 <Canvas.Resources>
                     <Style TargetType="Rectangle">
                         <Setter Property="SnapsToDevicePixels" Value="True"/>
@@ -149,24 +167,24 @@
                       CanUserResizeColumns="False"
                       CanUserResizeRows="False"
                       CanUserReorderColumns="False"
-                      Background="#1e293b"
-                      RowBackground="#1e293b"
-                      AlternatingRowBackground="#334155"
+                      Background="#ffffff"
+                      RowBackground="#ffffff"
+                      AlternatingRowBackground="#f8fafc"
                       BorderThickness="0"
                       GridLinesVisibility="Horizontal"
-                      HorizontalGridLinesBrush="#475569">
+                      HorizontalGridLinesBrush="#e2e8f0">
                 <DataGrid.Resources>
                     <Style TargetType="DataGridColumnHeader">
-                        <Setter Property="Background" Value="#334155"/>
-                        <Setter Property="Foreground" Value="#f8fafc"/>
+                        <Setter Property="Background" Value="#e2e8f0"/>
+                        <Setter Property="Foreground" Value="#0f172a"/>
                         <Setter Property="Padding" Value="10,8"/>
                         <Setter Property="FontSize" Value="13"/>
                         <Setter Property="FontWeight" Value="SemiBold"/>
                         <Setter Property="BorderThickness" Value="0,0,1,1"/>
-                        <Setter Property="BorderBrush" Value="#475569"/>
+                        <Setter Property="BorderBrush" Value="#cbd5e1"/>
                     </Style>
                     <Style TargetType="DataGridRow">
-                        <Setter Property="Foreground" Value="#f8fafc"/>
+                        <Setter Property="Foreground" Value="#0f172a"/>
                         <Setter Property="Height" Value="38"/>
                         <Setter Property="FontSize" Value="13"/>
                         <Style.Triggers>
@@ -181,15 +199,16 @@
                     </Style>
                 </DataGrid.Resources>
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Fecha" Binding="{Binding FechaPago, StringFormat={}{0:dd/MM/yyyy}}" Width="110" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="Paciente" Binding="{Binding NombreCliente}" Width="1.6*" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="Tratamiento" Binding="{Binding Tratamiento}" Width="2*" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="Fecha" Binding="{Binding FechaPago, StringFormat={}{0:dd/MM/yyyy}}" Width="105" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="Paciente" Binding="{Binding NombreCliente}" Width="1.5*" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="Tratamiento" Binding="{Binding Tratamiento}" Width="1.8*" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="Medio" Binding="{Binding Modalidad}" Width="110" IsReadOnly="True"/>
                     <DataGridTextColumn Header="Monto" Binding="{Binding MontoPagado, StringFormat={}{0:C2}}" Width="120" IsReadOnly="True">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
                                 <Setter Property="TextAlignment" Value="Right"/>
                                 <Setter Property="Margin" Value="0,0,8,0"/>
-                                <Setter Property="Foreground" Value="#34d399"/>
+                                <Setter Property="Foreground" Value="#059669"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
                             </Style>
                         </DataGridTextColumn.ElementStyle>
@@ -198,15 +217,21 @@
             </DataGrid>
         </GroupBox>
 
-        <!-- Total del período -->
-        <Border Grid.Row="3" Background="#1e293b" CornerRadius="8" Padding="12,10" Margin="0,10,0,0" BorderBrush="#0d9488" BorderThickness="1">
+        <!-- Subtotales por medio de pago y Total del período -->
+        <Border Grid.Row="3" Background="#ffffff" CornerRadius="8" Padding="12,10" Margin="0,10,0,0" BorderBrush="#0d9488" BorderThickness="1">
             <Grid>
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="TOTAL INGRESOS DEL PERÍODO" FontWeight="Bold" Foreground="#f8fafc" VerticalAlignment="Center"/>
-                <TextBlock x:Name="lblReporteTotal" Grid.Column="1" Text="$ 0,00" FontSize="18" FontWeight="Bold" Foreground="#34d399" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Column="0" Text="TOTAL INGRESOS DEL PERÍODO" FontWeight="Bold" Foreground="#0f172a" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock x:Name="lblSubtotalEfectivo" Text="Efectivo: $ 0,00" FontSize="12" Foreground="#475569" FontWeight="SemiBold" Margin="0,0,16,0"/>
+                    <TextBlock x:Name="lblSubtotalTransferencia" Text="Transferencia: $ 0,00" FontSize="12" Foreground="#475569" FontWeight="SemiBold" Margin="0,0,16,0"/>
+                    <TextBlock x:Name="lblSubtotalTarjeta" Text="Tarjeta: $ 0,00" FontSize="12" Foreground="#475569" FontWeight="SemiBold"/>
+                </StackPanel>
+                <TextBlock x:Name="lblReporteTotal" Grid.Column="2" Text="$ 0,00" FontSize="18" FontWeight="Bold" Foreground="#059669" HorizontalAlignment="Right" VerticalAlignment="Center"/>
             </Grid>
         </Border>
     </Grid>

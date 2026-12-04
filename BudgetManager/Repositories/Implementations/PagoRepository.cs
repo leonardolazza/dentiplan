@@ -84,10 +84,32 @@ namespace BudgetManager.Repositories.Implementations
                         IdPresupuesto = p.IdPresupuesto,
                         MontoPagado = p.MontoPagado,
                         FechaPago = p.FechaPago,
+                        Modalidad = string.IsNullOrEmpty(p.Modalidad) ? "Efectivo" : p.Modalidad,
                         Activo = p.Activo
                     })
                     .ToListAsync(),
                 $"Error al consultar pagos del cliente ID ({clienteId}).", context);
+        }
+
+        public async Task<IEnumerable<PagoDto>> GetByPresupuestoIdAsync(int presupuestoId, BudgetDbContext? context = null)
+        {
+            return await ExecuteAsync(async db =>
+                await db.Pagos
+                    .AsNoTracking()
+                    .Where(p => p.Activo && p.IdPresupuesto == presupuestoId)
+                    .OrderByDescending(p => p.FechaPago)
+                    .ThenByDescending(p => p.Id)
+                    .Select(p => new PagoDto
+                    {
+                        Id = p.Id,
+                        IdPresupuesto = p.IdPresupuesto,
+                        MontoPagado = p.MontoPagado,
+                        FechaPago = p.FechaPago,
+                        Modalidad = string.IsNullOrEmpty(p.Modalidad) ? "Efectivo" : p.Modalidad,
+                        Activo = p.Activo
+                    })
+                    .ToListAsync(),
+                $"Error al consultar pagos del presupuesto ID ({presupuestoId}).", context);
         }
 
         public async Task<int> InsertAsync(Pago pago, BudgetDbContext? context = null)

@@ -104,6 +104,28 @@ namespace BudgetManager.Tests
             errs.Should().Contain(e => e.Contains("presupuesto válido"));
         }
 
+        [Theory]
+        [InlineData("", "112233", "30111222")]   // NuevoNombre vacío cuando fue modificado (no null)
+        [InlineData("Ana", "", "30111222")]      // NuevoContacto vacío cuando fue modificado (no null)
+        [InlineData("Ana", "112233", "")]        // NuevoDni vacío cuando fue modificado (no null)
+        public void UpdatePresupuesto_datos_cliente_vacios_cuando_se_modifican_falla(string? nuevoNombre, string? nuevoContacto, string? nuevoDni)
+        {
+            var (ok, errs) = Validar(new UpdatePresupuestoDtoValidator(),
+                new UpdatePresupuestoDto
+                {
+                    Id = 1,
+                    Descripcion = "Bridge",
+                    MontoTotal = 500m,
+                    MesAviso = 3,
+                    ValidezDias = 30,
+                    NuevoNombre = nuevoNombre,
+                    NuevoContacto = nuevoContacto,
+                    NuevoDni = nuevoDni
+                });
+            ok.Should().BeFalse();
+            errs.Should().NotBeEmpty();
+        }
+
         // ---- CreatePresupuestoUnificadoDtoValidator (valida cliente + presupuesto anidados) ----
         [Fact]
         public void CreateUnificado_valido_pasa()

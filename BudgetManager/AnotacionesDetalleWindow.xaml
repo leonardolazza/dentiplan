@@ -7,14 +7,23 @@
         Title="Anotaciones del Cliente" Height="560" Width="700"
         Icon="pack://application:,,,/Recursos/LogoDentiPlan.ico"
         WindowStartupLocation="CenterOwner"
-        Background="#0f172a" Foreground="#f8fafc" FontFamily="Segoe UI">
+        Background="#f1f5f9" Foreground="#0f172a" FontFamily="Segoe UI">
 
     <Window.Resources>
         <!-- Colores -->
-        <SolidColorBrush x:Key="TextSecondary" Color="#94a3b8"/>
+        <SolidColorBrush x:Key="TextSecondary" Color="#475569"/>
         <SolidColorBrush x:Key="AccentTeal" Color="#0d9488"/>
         <SolidColorBrush x:Key="AccentTealHover" Color="#14b8a6"/>
-        <SolidColorBrush x:Key="BorderBrushDefault" Color="#475569"/>
+        <SolidColorBrush x:Key="BorderBrushDefault" Color="#cbd5e1"/>
+
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="#ffffff"/>
+            <Setter Property="Foreground" Value="#0f172a"/>
+            <Setter Property="CaretBrush" Value="#0f172a"/>
+            <Setter Property="BorderBrush" Value="#cbd5e1"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,6"/>
+        </Style>
 
         <Style x:Key="BtnTeal" TargetType="Button">
             <Setter Property="Background" Value="#0d9488"/>
@@ -41,7 +50,8 @@
                                 <Setter TargetName="border" Property="Background" Value="#0f766e"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="border" Property="Background" Value="#475569"/>
+                                <Setter TargetName="border" Property="Background" Value="#cbd5e1"/>
+                                <Setter Property="Foreground" Value="#64748b"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -53,7 +63,7 @@
             <Setter Property="Background" Value="#475569"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#64748b"/>
+                    <Setter Property="Background" Value="#334155"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -66,8 +76,9 @@
         </Style>
 
         <Style TargetType="GroupBox">
-            <Setter Property="Foreground" Value="#f8fafc"/>
-            <Setter Property="BorderBrush" Value="#475569"/>
+            <Setter Property="Foreground" Value="#0f172a"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="BorderBrush" Value="#cbd5e1"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Margin" Value="0,0,0,10"/>
             <Setter Property="Template">
@@ -81,7 +92,7 @@
                             <Border Grid.Row="0" Margin="0,0,0,5">
                                 <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" Margin="4,0,0,0"/>
                             </Border>
-                            <Border Grid.Row="1" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Background="#1e293b" Padding="12">
+                            <Border Grid.Row="1" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Background="#ffffff" Padding="12" TextBlock.FontWeight="Normal">
                                 <ContentPresenter/>
                             </Border>
                         </Grid>
@@ -91,15 +102,15 @@
         </Style>
 
         <Style TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="#334155"/>
-            <Setter Property="Foreground" Value="#f8fafc"/>
+            <Setter Property="Background" Value="#e2e8f0"/>
+            <Setter Property="Foreground" Value="#0f172a"/>
             <Setter Property="Padding" Value="10,6"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="BorderThickness" Value="0,0,1,1"/>
-            <Setter Property="BorderBrush" Value="#475569"/>
+            <Setter Property="BorderBrush" Value="#cbd5e1"/>
         </Style>
         <Style TargetType="DataGridRow">
-            <Setter Property="Foreground" Value="#f8fafc"/>
+            <Setter Property="Foreground" Value="#0f172a"/>
             <Setter Property="Height" Value="Auto"/>
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
@@ -119,10 +130,10 @@
         </Grid.RowDefinitions>
 
         <!-- Encabezado -->
-        <Border Grid.Row="0" Background="#334155" CornerRadius="8" Padding="12" Margin="0,0,0,10" BorderBrush="#475569" BorderThickness="1">
+        <Border Grid.Row="0" Background="#ffffff" CornerRadius="8" Padding="12" Margin="0,0,0,10" BorderBrush="#cbd5e1" BorderThickness="1">
             <StackPanel>
-                <TextBlock Text="ANOTACIONES E HISTORIAL DEL CLIENTE" FontWeight="Bold" FontSize="13" Foreground="#f8fafc"/>
-                <TextBlock x:Name="lblCliente" Text="" Foreground="#94a3b8" FontSize="12" Margin="0,4,0,0"/>
+                <TextBlock Text="ANOTACIONES E HISTORIAL DEL CLIENTE" FontWeight="Bold" FontSize="13" Foreground="#0f172a"/>
+                <TextBlock x:Name="lblCliente" Text="" Foreground="#475569" FontSize="12" Margin="0,4,0,0"/>
             </StackPanel>
         </Border>
 
@@ -136,12 +147,12 @@
                       CanUserResizeColumns="False"
                       CanUserResizeRows="False"
                       CanUserReorderColumns="False"
-                      Background="#1e293b"
-                      RowBackground="#1e293b"
-                      AlternatingRowBackground="#334155"
+                      Background="#ffffff"
+                      RowBackground="#ffffff"
+                      AlternatingRowBackground="#f8fafc"
                       BorderThickness="0"
                       GridLinesVisibility="Horizontal"
-                      HorizontalGridLinesBrush="#475569"
+                      HorizontalGridLinesBrush="#e2e8f0"
                       VerticalScrollBarVisibility="Auto">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Fecha" Binding="{Binding FechaRegistro, StringFormat={}{0:dd/MM/yyyy HH:mm}}" Width="140" IsReadOnly="True"/>

@@ -35,6 +35,7 @@ namespace BudgetManager.Services.Implementations
                 IdPresupuesto = p.IdPresupuesto,
                 MontoPagado = p.MontoPagado,
                 FechaPago = p.FechaPago,
+                Modalidad = string.IsNullOrEmpty(p.Modalidad) ? "Efectivo" : p.Modalidad,
                 Activo = p.Activo
             });
         }
@@ -70,6 +71,7 @@ namespace BudgetManager.Services.Implementations
                     IdPresupuesto = dto.IdPresupuesto,
                     MontoPagado = dto.MontoPagado,
                     FechaPago = DateTime.Now,
+                    Modalidad = string.IsNullOrWhiteSpace(dto.Modalidad) ? "Efectivo" : dto.Modalidad.Trim(),
                     Activo = true
                 };
 
@@ -89,6 +91,37 @@ namespace BudgetManager.Services.Implementations
             }
         }
 
+        public async Task<bool> AnularPagoAsync(int idPago)
+        {
+            if (idPago <= 0)
+                throw new ValidationException("ID de pago inválido.");
+
+            await using var uow = _uowFactory.Create();
+            await uow.BeginTransactionAsync();
+            try
+            {
+                int affected = await _pagoRepository.SoftDeleteAsync(idPago, uow.Context);
+                if (affected > 0)
+                {
+                    await uow.CommitAsync();
+                    return true;
+                }
+
+                await uow.RollbackAsync();
+                throw new NotFoundException($"No se encontró el pago ID {idPago} para anular.");
+            }
+            catch (AppException)
+            {
+                await uow.RollbackAsync();
+                throw;
+            }
+            catch (Exception ex)
+            {
+                await uow.RollbackAsync();
+                throw new BusinessException($"Error al anular el pago ID {idPago}.", ex);
+            }
+        }
+
         public async Task<IEnumerable<ReporteIngresoDto>> GetReporteIngresosAsync(int mes, int anio)
         {
             var pagos = await _pagoRepository.GetByMesAnioAsync(mes, anio);
@@ -99,6 +132,7 @@ namespace BudgetManager.Services.Implementations
                 FechaPago = p.FechaPago,
                 NombreCliente = p.Presupuesto?.Cliente?.Nombre ?? "(sin cliente)",
                 Tratamiento = p.Presupuesto?.Tratamiento ?? "(sin tratamiento)",
+                Modalidad = string.IsNullOrWhiteSpace(p.Modalidad) ? "Efectivo" : p.Modalidad,
                 MontoPagado = p.MontoPagado
             });
         }
@@ -115,6 +149,13 @@ namespace BudgetManager.Services.Implementations
             if (clienteId <= 0)
                 throw new ValidationException("ID de cliente inválido.");
             return await _pagoRepository.GetByClienteIdAsync(clienteId);
+        }
+
+        public async Task<IEnumerable<PagoDto>> GetByPresupuestoIdAsync(int presupuestoId)
+        {
+            if (presupuestoId <= 0)
+                throw new ValidationException("ID de presupuesto inválido.");
+            return await _pagoRepository.GetByPresupuestoIdAsync(presupuestoId);
         }
     }
 }

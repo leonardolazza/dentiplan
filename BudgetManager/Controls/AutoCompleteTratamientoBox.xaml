@@ -54,10 +54,11 @@
 
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Descripcion}"
+                                               Foreground="#0f172a"
                                                TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Text="{Binding Capitulo}"
                                                FontSize="10"
-                                               Foreground="#888888"/>
+                                               Foreground="#475569"/>
                                 </StackPanel>
 
                                 <TextBlock Grid.Column="2"

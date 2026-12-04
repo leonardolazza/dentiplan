@@ -134,6 +134,23 @@ namespace BudgetManager.Tests
         }
 
         [Fact]
+        public void HayCambiosSinGuardar_false_tras_guardar_override_y_true_si_vuelve_a_editarse()
+        {
+            var win = CrearVentanaConFilas(new() { ("01.01", 120m, 90m) });
+
+            // Antes de guardar difiere del vigente (90) -> hay cambios sin guardar
+            Invocar(win, "HayCambiosSinGuardar").Should().Be(true);
+
+            // Al guardar, el override queda persistido en CatalogoTratamientos.Overrides
+            Invocar(win, "BtnGuardar_Click");
+            CatalogoTratamientos.Overrides["01.01"].Should().Be(120m);
+
+            // Tras guardar, ya no hay cambios sin guardar aunque difiera del PrecioBase
+            Invocar(win, "HayCambiosSinGuardar").Should().Be(false,
+                "un precio ya guardado en Overrides no es un cambio pendiente de guardar");
+        }
+
+        [Fact]
         public void BtnGuardar_precio_negativo_no_muta_global()
         {
             var win = CrearVentanaConFilas(new() { ("01.01", -5m, 90m) });
@@ -176,6 +193,73 @@ namespace BudgetManager.Tests
 
             guardo.Should().BeFalse("responder No al cerrar no debe persistir cambios");
             CatalogoTratamientos.Overrides.Should().BeEmpty();
+        }
+
+        [Fact]
+        public void AplicarPorcentaje_aumenta_todos_y_redondea_al_multiplo_indicado()
+        {
+            var win = CrearVentanaConFilasConCapitulo(new()
+            {
+                ("01.01", "CONSULTAS", 45941m, 45941m),
+                ("03.01", "ENDODONCIA", 166346m, 166346m)
+            });
+
+            // +10% con redondeo a múltiplo de $100:
+            // 45941 * 1.10 = 50535.1 -> redondeado a múltiplo de 100 = 50500
+            // 166346 * 1.10 = 182980.6 -> redondeado a múltiplo de 100 = 183000
+            int mod = win.AplicarPorcentaje(10m, "Todos", 100m);
+
+            mod.Should().Be(2);
+            var ov = (Dictionary<string, decimal>)Invocar(win, "CalcularOverrides")!;
+            ov["01.01"].Should().Be(50500m);
+            ov["03.01"].Should().Be(183000m);
+        }
+
+        [Fact]
+        public void AplicarPorcentaje_filtra_por_capitulo_y_RestaurarPreciosBase_vuelve_al_base()
+        {
+            var win = CrearVentanaConFilasConCapitulo(new()
+            {
+                ("01.01", "CONSULTAS", 1000m, 1000m),
+                ("03.01", "ENDODONCIA", 2000m, 2000m)
+            });
+
+            // Aumentar +25% solo al capítulo ENDODONCIA
+            int mod = win.AplicarPorcentaje(25m, "ENDODONCIA", 0m);
+            mod.Should().Be(1);
+
+            var ov = (Dictionary<string, decimal>)Invocar(win, "CalcularOverrides")!;
+            ov.Should().NotContainKey("01.01", "CONSULTAS no debía modificarse");
+            ov["03.01"].Should().Be(2500m);
+
+            // Restaurar precios base devuelve las filas modificadas a su PrecioBase
+            int rest = win.RestaurarPreciosBase("Todos");
+            rest.Should().Be(1);
+            ((Dictionary<string, decimal>)Invocar(win, "CalcularOverrides")!).Should().BeEmpty();
+        }
+
+        private EditorArancelesWindow CrearVentanaConFilasConCapitulo(
+            List<(string Codigo, string Capitulo, decimal Precio, decimal PrecioBase)> filas)
+        {
+            var win = (EditorArancelesWindow)RuntimeHelpers.GetUninitializedObject(typeof(EditorArancelesWindow));
+            var lista = (System.Collections.IList)Activator.CreateInstance(
+                typeof(List<>).MakeGenericType(FilaT)!)!;
+
+            foreach (var f in filas)
+            {
+                var fila = Activator.CreateInstance(FilaT)!;
+                FilaT.GetProperty("Codigo")!.SetValue(fila, f.Codigo);
+                FilaT.GetProperty("Capitulo")!.SetValue(fila, f.Capitulo);
+                FilaT.GetProperty("Precio")!.SetValue(fila, f.Precio);
+                FilaT.GetProperty("PrecioBase")!.SetValue(fila, f.PrecioBase);
+                lista.Add(fila);
+            }
+
+            typeof(EditorArancelesWindow)
+                .GetField("_filas", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .SetValue(win, lista);
+
+            return win;
         }
     }
 }

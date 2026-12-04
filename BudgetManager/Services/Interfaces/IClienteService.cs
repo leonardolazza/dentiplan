@@ -8,6 +8,7 @@ namespace BudgetManager.Services.Interfaces
     public interface IClienteService
     {
         Task<ClienteDto?> GetByIdAsync(int id);
+        Task<ClienteDto?> GetByDniAsync(string dni);
         Task<IEnumerable<ClienteDto>> GetAllActiveAsync();
         Task<int> GuardarClienteAsync(CreateClienteDto dto);
         Task<int> ModificarDniClienteAsync(int idCliente, string nuevoDni);

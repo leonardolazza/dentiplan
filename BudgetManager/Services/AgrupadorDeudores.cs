@@ -38,7 +38,7 @@ namespace BudgetManager.Services
 
             var cultura = new CultureInfo("es-ES");
             var grupos = deudores
-                .GroupBy(d => NormalizarMes(d.MesAviso))
+                .GroupBy(d => NormalizarMes(d.MesAviso, mesActual))
                 .Select(g => new GrupoDeudorMes
                 {
                     Mes = g.Key,
@@ -57,11 +57,11 @@ namespace BudgetManager.Services
         /// Fuerza un MesAviso (1-12) válido; si viene fuera de rango, lo mapea al mes actual.
         /// Evita que datos sucios (0, negativos o &gt;12) rompan el agrupado.
         /// </summary>
-        private static int NormalizarMes(int mesAviso)
+        private static int NormalizarMes(int mesAviso, int mesActual)
         {
             if (mesAviso >= 1 && mesAviso <= 12)
                 return mesAviso;
-            return DateTime.Now.Month;
+            return mesActual;
         }
     }
 }

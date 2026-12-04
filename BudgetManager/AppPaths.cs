@@ -23,7 +23,6 @@ namespace BudgetManager
         public static string BackupsDir => Path.Combine(DatabaseDir, "Backups");
         public static string LogsDir => Path.Combine(DatabaseDir, "logs");
         public static string ErrorLogPath => Path.Combine(LogsDir, "error.log");
-        public static string RepErrorPath => Path.Combine(LogsDir, "rep_err.txt");
 
         public static string ArancelesJson => Path.Combine(BaseDir, "aranceles.json");
         /// <summary>
@@ -33,6 +32,11 @@ namespace BudgetManager
         /// escribible, por lo que garantiza que los aranceles editados se persistan.
         /// </summary>
         public static string ArancelesJsonUsuario => Path.Combine(DatabaseDir, "aranceles.json");
+        /// <summary>
+        /// Ruta del archivo JSON con los datos configurables del consultorio (nombre, matrícula,
+        /// dirección, teléfono, email, logo opcional) que se imprimen en los encabezados de los PDF.
+        /// </summary>
+        public static string ConsultorioJsonPath => Path.Combine(DatabaseDir, "consultorio.json");
         public static string AppSettingsPath => Path.Combine(BaseDir, "appsettings.json");
 
         /// <summary>
@@ -44,9 +48,6 @@ namespace BudgetManager
 
         /// <summary>Ruta del archivo de base de datos SQLite (BudgetManager.db).</summary>
         public static string DatabasePath => Path.Combine(DatabaseDir, "BudgetManager.db");
-
-        public static string ImagenesDir => Path.Combine(BaseDir, "imagenes");
-        public static string LogoPdfPath => Path.Combine(ImagenesDir, "logo_nuevo_sin_fondo.png");
 
         /// <summary>
         /// Crea las carpetas de trabajo si no existen (base de datos, Backups y logs).

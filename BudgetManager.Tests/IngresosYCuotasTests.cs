@@ -130,6 +130,7 @@ namespace BudgetManager.Tests
             public PagoRepoStub(List<IngresoMensualDto> serie, List<PagoDto> pagos) { _serie = serie; _pagos = pagos; }
             public Task<IEnumerable<IngresoMensualDto>> GetIngresosPorMesAsync(DateTime d, DateTime h, BudgetDbContext? c = null) => Task.FromResult(_serie.AsEnumerable());
             public Task<IEnumerable<PagoDto>> GetByClienteIdAsync(int id, BudgetDbContext? c = null) => Task.FromResult(_pagos.AsEnumerable());
+            public Task<IEnumerable<PagoDto>> GetByPresupuestoIdAsync(int id, BudgetDbContext? c = null) => Task.FromResult(_pagos.AsEnumerable());
         }
 
         private sealed class PresupuestoRepoStub : IPresupuestoRepository
@@ -174,6 +175,7 @@ namespace BudgetManager.Tests
         {
             public Task<IEnumerable<PagoDto>> GetAllActiveAsync() => Task.FromResult(Enumerable.Empty<PagoDto>());
             public Task<bool> RegistrarPagoAsync(CreatePagoDto dto) => Task.FromResult(true);
+            public Task<bool> AnularPagoAsync(int idPago) => Task.FromResult(true);
             public Task<IEnumerable<ReporteIngresoDto>> GetReporteIngresosAsync(int m, int a) => Task.FromResult(Enumerable.Empty<ReporteIngresoDto>());
 
             private readonly List<IngresoMensualDto> _serie;
@@ -181,6 +183,7 @@ namespace BudgetManager.Tests
             public PagoServiceStub(List<IngresoMensualDto> serie, List<PagoDto> pagos) { _serie = serie; _pagos = pagos; }
             public Task<IEnumerable<IngresoMensualDto>> GetIngresosPorMesAsync(DateTime d, DateTime h) => Task.FromResult(_serie.AsEnumerable());
             public Task<IEnumerable<PagoDto>> GetByClienteIdAsync(int id) => Task.FromResult(_pagos.AsEnumerable());
+            public Task<IEnumerable<PagoDto>> GetByPresupuestoIdAsync(int id) => Task.FromResult(_pagos.AsEnumerable());
         }
 
         private sealed class PresupuestoServiceStub : IPresupuestoService

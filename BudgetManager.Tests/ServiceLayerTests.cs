@@ -30,6 +30,8 @@ namespace BudgetManager.Tests
         public void Seed(params Cliente[] cs) { foreach (var c in cs) _data[c.Id] = c; }
         public Task<Cliente?> GetByIdAsync(int id, BudgetDbContext? context = null)
             => Task.FromResult(_data.TryGetValue(id, out var c) ? c : null);
+        public Task<Cliente?> GetByDniAsync(string dni, BudgetDbContext? context = null)
+            => Task.FromResult(_data.Values.FirstOrDefault(c => c.Activo && c.Dni == dni));
         public Task<IEnumerable<Cliente>> GetAllActiveAsync(BudgetDbContext? context = null)
             => Task.FromResult(_data.Values.Where(c => c.Activo).AsEnumerable());
         public Task<PagedResult<Cliente>> GetPagedAsync(int p, int s, BudgetDbContext? context = null)
@@ -79,6 +81,7 @@ namespace BudgetManager.Tests
         public Task<int> SoftDeleteByClienteIdAsync(int id, BudgetDbContext? context = null) => Task.FromResult(1);
         public Task<IEnumerable<IngresoMensualDto>> GetIngresosPorMesAsync(DateTime d, DateTime h, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<IngresoMensualDto>());
         public Task<IEnumerable<PagoDto>> GetByClienteIdAsync(int id, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<PagoDto>());
+        public Task<IEnumerable<PagoDto>> GetByPresupuestoIdAsync(int id, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<PagoDto>());
     }
 
     internal class AnotacionRepoStub : IAnotacionRepository

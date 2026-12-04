@@ -45,6 +45,26 @@ namespace BudgetManager.Controllers
             }
         }
 
+        public async Task<OperationResult<ClienteDto?>> GetByDniAsync(string dni)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(dni))
+                    return OperationResult<ClienteDto?>.Fail("DNI inválido.");
+                var result = await _clienteService.GetByDniAsync(dni.Trim());
+                if (result == null) return OperationResult<ClienteDto?>.Fail("Cliente no encontrado.");
+                return OperationResult<ClienteDto?>.Ok(result);
+            }
+            catch (AppException appEx)
+            {
+                return OperationResult<ClienteDto?>.Fail(appEx.Message);
+            }
+            catch (Exception ex)
+            {
+                return OperationResult<ClienteDto?>.Fail($"Error al buscar cliente por DNI: {ex.Message}");
+            }
+        }
+
         public async Task<OperationResult<IEnumerable<ClienteDto>>> GetAllActiveAsync()
         {
             try

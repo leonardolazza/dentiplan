@@ -8,6 +8,7 @@ namespace BudgetManager.Models.DTOs
         public int IdPresupuesto { get; set; }
         public decimal MontoPagado { get; set; }
         public DateTime FechaPago { get; set; } = DateTime.Now;
+        public string Modalidad { get; set; } = "Efectivo";
         public bool Activo { get; set; } = true;
     }
 
@@ -16,6 +17,7 @@ namespace BudgetManager.Models.DTOs
         public int IdPresupuesto { get; set; }
         public decimal MontoPagado { get; set; }
         public DateTime FechaPago { get; set; } = DateTime.Now;
+        public string Modalidad { get; set; } = "Efectivo";
     }
 
     /// <summary>
@@ -29,6 +31,7 @@ namespace BudgetManager.Models.DTOs
         public DateTime FechaPago { get; set; }
         public string NombreCliente { get; set; } = string.Empty;
         public string Tratamiento { get; set; } = string.Empty;
+        public string Modalidad { get; set; } = "Efectivo";
         public decimal MontoPagado { get; set; }
     }
 

@@ -8,12 +8,12 @@
         Title="Editor de Aranceles Odontológicos" Height="640" Width="820"
         Icon="pack://application:,,,/Recursos/LogoDentiPlan.ico"
         WindowStartupLocation="CenterScreen"
-        Background="#0f172a" Foreground="#f8fafc" FontFamily="Segoe UI">
+        Background="#f1f5f9" Foreground="#0f172a" FontFamily="Segoe UI">
 
     <Window.Resources>
         <Style TargetType="Button">
             <Setter Property="Background" Value="#0d9488"/>
-            <Setter Property="Foreground" Value="#f8fafc"/>
+            <Setter Property="Foreground" Value="#ffffff"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="12,8"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -34,9 +34,10 @@
             </Setter>
         </Style>
         <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#334155"/>
-            <Setter Property="Foreground" Value="#f8fafc"/>
-            <Setter Property="BorderBrush" Value="#475569"/>
+            <Setter Property="Background" Value="#ffffff"/>
+            <Setter Property="Foreground" Value="#0f172a"/>
+            <Setter Property="CaretBrush" Value="#0f172a"/>
+            <Setter Property="BorderBrush" Value="#cbd5e1"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="6,4"/>
         </Style>
@@ -50,16 +51,16 @@
     </Window.Resources>
 
     <DockPanel Margin="16">
-        <TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="Bold" Margin="0,0,0,4"
+        <TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="Bold" Foreground="#0f172a" Margin="0,0,0,4"
                    Text="Editar precios de aranceles"/>
-        <TextBlock DockPanel.Dock="Top" FontSize="12" Foreground="#94a3b8" Margin="0,0,0,12"
+        <TextBlock DockPanel.Dock="Top" FontSize="12" Foreground="#475569" Margin="0,0,0,12"
                    TextWrapping="Wrap"
                    Text="Los cambios se guardan en aranceles.json y se aplican al autocompletado y a la sugerencia de monto. El nomenclador base queda intacto."/>
 
-        <Border DockPanel.Dock="Top" Background="#1e293b" BorderBrush="#475569" BorderThickness="1"
-                CornerRadius="6" Padding="10,8" Margin="0,0,0,12">
+        <Border DockPanel.Dock="Top" Background="#ffffff" BorderBrush="#cbd5e1" BorderThickness="1"
+                CornerRadius="6" Padding="10,8" Margin="0,0,0,8">
             <StackPanel Orientation="Horizontal">
-                <TextBlock VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold">
+                <TextBlock VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold" Foreground="#0f172a">
                     <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE721;"/>
                     <TextBlock Text="Buscar prestación:" VerticalAlignment="Center"/>
                 </TextBlock>
@@ -67,21 +68,47 @@
             </StackPanel>
         </Border>
 
+        <Border DockPanel.Dock="Top" Background="#ffffff" BorderBrush="#cbd5e1" BorderThickness="1"
+                CornerRadius="6" Padding="10,8" Margin="0,0,0,12">
+            <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="Ajuste masivo:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                <TextBlock Text="Capítulo:" VerticalAlignment="Center" Margin="0,0,4,0" FontSize="12" Foreground="#475569"/>
+                <ComboBox x:Name="CmbCapituloMasivo" Width="170" Height="28" Margin="0,0,10,0"/>
+
+                <TextBlock Text="Porcentaje (%):" VerticalAlignment="Center" Margin="0,0,4,0" FontSize="12" Foreground="#475569"/>
+                <TextBox x:Name="TxtPorcentajeMasivo" Text="10" Width="56" Height="28" Margin="0,0,10,0" VerticalContentAlignment="Center"/>
+
+                <TextBlock Text="Redondeo:" VerticalAlignment="Center" Margin="0,0,4,0" FontSize="12" Foreground="#475569"/>
+                <ComboBox x:Name="CmbRedondeoMasivo" Width="110" Height="28" Margin="0,0,10,0" SelectedIndex="1">
+                    <ComboBoxItem Content="Exacto (2 dec.)" Tag="0"/>
+                    <ComboBoxItem Content="Múltiplo $100" Tag="100"/>
+                    <ComboBoxItem Content="Múltiplo $500" Tag="500"/>
+                    <ComboBoxItem Content="Múltiplo $1.000" Tag="1000"/>
+                </ComboBox>
+
+                <Button x:Name="BtnAplicarPorcentaje" Content="Aplicar %" Padding="10,5" Margin="0,0,8,0" Click="BtnAplicarPorcentaje_Click"/>
+                <Button x:Name="BtnRestaurarBase" Content="Restaurar base" Background="#475569" Padding="10,5" Click="BtnRestaurarBase_Click"/>
+            </WrapPanel>
+        </Border>
+
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button x:Name="BtnGuardar" Content="Guardar cambios" Width="150" Margin="0,0,10,0" Click="BtnGuardar_Click"/>
         </StackPanel>
 
         <DataGrid x:Name="GridAranceles" AutoGenerateColumns="False" IsReadOnly="False"
-                  Background="#1e293b" Foreground="#f8fafc" RowBackground="#1e293b"
-                  AlternatingRowBackground="#172033" GridLinesVisibility="Horizontal"
+                  Background="#ffffff" Foreground="#0f172a" RowBackground="#ffffff"
+                  AlternatingRowBackground="#f8fafc" GridLinesVisibility="Horizontal"
+                  HorizontalGridLinesBrush="#e2e8f0"
                   HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False"
-                  BorderBrush="#475569" BorderThickness="1">
+                  BorderBrush="#cbd5e1" BorderThickness="1">
             <DataGrid.ColumnHeaderStyle>
                 <Style TargetType="DataGridColumnHeader">
-                    <Setter Property="Background" Value="#0f172a"/>
-                    <Setter Property="Foreground" Value="#94a3b8"/>
+                    <Setter Property="Background" Value="#e2e8f0"/>
+                    <Setter Property="Foreground" Value="#0f172a"/>
                     <Setter Property="Padding" Value="8,6"/>
                     <Setter Property="FontWeight" Value="SemiBold"/>
+                    <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                    <Setter Property="BorderBrush" Value="#cbd5e1"/>
                 </Style>
             </DataGrid.ColumnHeaderStyle>
             <DataGrid.Columns>

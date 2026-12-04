@@ -78,5 +78,22 @@ namespace BudgetManager.Tests
             var act = () => UiHelpers.SetComboBoxSelectedText(null, "x");
             act.Should().NotThrow();
         }
+
+        [Fact]
+        public void AcumularPrestacionEnPresupuesto_suma_aranceles_y_agrega_renglones_en_descripcion()
+        {
+            var p1 = BudgetManager.Models.Catalogos.CatalogoTratamientos.PorCodigo("01.01")!;
+            var p2 = BudgetManager.Models.Catalogos.CatalogoTratamientos.PorCodigo("02.05")!;
+
+            var (monto1, desc1, trat1) = UiHelpers.AcumularPrestacionEnPresupuesto(0m, "", "", p1);
+            monto1.Should().Be(p1.ArancelVigente);
+            desc1.Should().Contain(p1.Codigo).And.Contain(p1.Descripcion);
+            trat1.Should().Be(p1.TextoBusqueda);
+
+            var (monto2, desc2, trat2) = UiHelpers.AcumularPrestacionEnPresupuesto(monto1, desc1, trat1, p2);
+            monto2.Should().Be(p1.ArancelVigente + p2.ArancelVigente);
+            desc2.Should().Contain(p1.Codigo).And.Contain(p2.Codigo);
+            trat2.Should().StartWith("Plan integral");
+        }
     }
 }

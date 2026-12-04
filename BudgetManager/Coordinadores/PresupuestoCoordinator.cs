@@ -1,33 +1,85 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using BudgetManager.Controllers;
 using BudgetManager.Controllers.Interfaces;
+using BudgetManager.Helpers;
 using BudgetManager.Models.DTOs;
 using BudgetManager.Services;
 
 namespace BudgetManager.Coordinadores
 {
     /// <summary>
-    /// Orquestación del grupo "Presupuestos": listado paginado, filtro en memoria (delegado a la vista),
+    /// Criterio de ordenamiento del listado general de presupuestos/clientes.
+    /// </summary>
+    public enum OrdenClientes
+    {
+        /// <summary>Más recientes primero (ID descendente, orden por defecto).</summary>
+        Recientes = 0,
+        /// <summary>Orden alfabético por nombre de cliente (A → Z).</summary>
+        AlfabeticoAsc = 1,
+        /// <summary>Orden alfabético inverso por nombre de cliente (Z → A).</summary>
+        AlfabeticoDesc = 2
+    }
+
+    /// <summary>
+    /// Orquestación del grupo "Presupuestos": listado paginado, filtro global sobre todos los pacientes,
     /// alertas del mes, alta unificada y paginación. NO toca controles; opera sobre IPresupuestoView.
     /// </summary>
     public class PresupuestoCoordinator
     {
         private readonly IPresupuestoController _presupuestoController;
+        private readonly IClienteController? _clienteController;
+        private readonly IPagoController? _pagoController;
         private readonly IPresupuestoView _view;
 
         private int _currentPage = 1;
         private int _pageSize = 10;
         private int _totalPages = 1;
 
+        private string _searchText = string.Empty;
+        private string _searchDni = string.Empty;
+        private OrdenClientes _ordenActual = OrdenClientes.Recientes;
+        private List<PresupuestoDetalleDto> _todosLosPresupuestos = new();
+
         private List<GrupoDeudorMes> _ultimosGrupos = new();
         private bool _alertasDescartadas = false;
 
-        public PresupuestoCoordinator(IPresupuestoController presupuestoController, IPresupuestoView view)
+        public PresupuestoCoordinator(
+            IPresupuestoController presupuestoController,
+            IPresupuestoView view,
+            IClienteController? clienteController = null,
+            IPagoController? pagoController = null)
         {
             _presupuestoController = presupuestoController;
             _view = view;
+            _clienteController = clienteController;
+            _pagoController = pagoController;
+        }
+
+        /// <summary>
+        /// Busca si el DNI ingresado en el alta pertenece a un paciente existente y
+        /// autocompleta Nombre y Contacto en la vista para reutilizar su ficha.
+        /// </summary>
+        public async Task BuscarClienteExistentePorDniAsync(string? dni)
+        {
+            string limpio = dni?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(limpio) || _clienteController == null)
+            {
+                _view.AutocompletarClienteExistente(null);
+                return;
+            }
+
+            var res = await _clienteController.GetByDniAsync(limpio);
+            if (res != null && res.Success && res.Data != null)
+            {
+                _view.AutocompletarClienteExistente(res.Data);
+            }
+            else
+            {
+                _view.AutocompletarClienteExistente(null);
+            }
         }
 
         public async Task CargarInicialAsync()
@@ -36,22 +88,17 @@ namespace BudgetManager.Coordinadores
             _view.InicializarFechasAlta();
             _view.ConectarAutocompletadoTratamientos();
             await RefrescarTodoAsync();
-            _view.MostrarLogo();
         }
 
         public async Task RefrescarTodoAsync()
         {
-            await CargarListadoAsync();
-            await CargarAlertasAsync();
-        }
-
-        public async Task CargarListadoAsync()
-        {
-            var result = await _presupuestoController.GetDetallesPagedAsync(_currentPage, _pageSize);
+            var result = await _presupuestoController.GetListadoGeneralAsync();
             if (result != null && result.Success && result.Data != null)
             {
-                _totalPages = result.Data.TotalPages > 0 ? result.Data.TotalPages : 1;
-                _view.MostrarListado(result.Data);
+                _todosLosPresupuestos = result.Data.ToList();
+                MostrarPaginaFiltrada();
+                ActualizarAlertasDesdeListado(_todosLosPresupuestos);
+                await ActualizarResumenDashboardAsync(_todosLosPresupuestos);
             }
             else if (result != null && !string.IsNullOrEmpty(result.Message))
             {
@@ -59,24 +106,156 @@ namespace BudgetManager.Coordinadores
             }
         }
 
-        public async Task IrPaginaAnteriorAsync()
+        private async Task ActualizarResumenDashboardAsync(IReadOnlyCollection<PresupuestoDetalleDto> listado)
         {
-            if (_currentPage > 1) { _currentPage--; await CargarListadoAsync(); }
+            decimal cobradoMes = 0m;
+            if (_pagoController != null)
+            {
+                var hoy = DateTime.Now;
+                var rep = await _pagoController.GetReporteIngresosAsync(hoy.Month, hoy.Year);
+                if (rep != null && rep.Success && rep.Data != null)
+                    cobradoMes = rep.Data.Sum(r => r.MontoPagado);
+            }
+
+            var resumen = CalcularResumenDashboard(listado, cobradoMes);
+            _view.MostrarResumenDashboard(resumen);
         }
 
-        public async Task IrPaginaSiguienteAsync()
+        /// <summary>
+        /// Calcula las métricas KPI del dashboard principal a partir del listado activo y lo cobrado en el mes.
+        /// </summary>
+        public static ResumenDashboardDto CalcularResumenDashboard(
+            IEnumerable<PresupuestoDetalleDto>? listado,
+            decimal cobradoMesActual)
         {
-            if (_currentPage < _totalPages) { _currentPage++; await CargarListadoAsync(); }
+            var items = (listado ?? Array.Empty<PresupuestoDetalleDto>()).ToList();
+            decimal saldoPendiente = 0m;
+            int saldados = 0;
+            int vencidos = 0;
+
+            foreach (var p in items)
+            {
+                var saldo = Services.Implementations.CalculadoraSaldos.CalcularSaldo(p.MontoTotal, p.TotalPagado);
+                saldoPendiente += saldo.SaldoPendiente;
+                if (saldo.SaldoPendiente <= 0.01m && p.MontoTotal > 0m)
+                    saldados++;
+                if (p.EstaVencido)
+                    vencidos++;
+            }
+
+            return new ResumenDashboardDto
+            {
+                CobradoMesActual = cobradoMesActual,
+                SaldoPendienteTotal = saldoPendiente,
+                PresupuestosActivos = items.Count,
+                PresupuestosSaldados = saldados,
+                PresupuestosVencidos = vencidos
+            };
         }
 
-        public async Task CambiarTamanoPaginaAsync(int nuevoTamano)
+        public async Task CargarListadoAsync()
+        {
+            var result = await _presupuestoController.GetListadoGeneralAsync();
+            if (result != null && result.Success && result.Data != null)
+            {
+                _todosLosPresupuestos = result.Data.ToList();
+                MostrarPaginaFiltrada();
+            }
+            else if (result != null && !string.IsNullOrEmpty(result.Message))
+            {
+                _view.MostrarError($"Error al cargar listado: {result.Message}", "Error de Sistema");
+            }
+        }
+
+        /// <summary>
+        /// Aplica el filtro de texto y DNI sobre TODOS los pacientes/presupuestos registrados
+        /// (no solo los de la página actual) y vuelve a la página 1 del resultado filtrado.
+        /// </summary>
+        public void AplicarFiltro(string? search, string? searchDni)
+        {
+            _searchText = search?.Trim() ?? string.Empty;
+            _searchDni = searchDni?.Trim() ?? string.Empty;
+            _currentPage = 1;
+            MostrarPaginaFiltrada();
+        }
+
+        /// <summary>
+        /// Cambia el criterio de ordenamiento del listado general (Recientes, A-Z o Z-A)
+        /// sobre todos los clientes y vuelve a la página 1.
+        /// </summary>
+        public void CambiarOrden(OrdenClientes nuevoOrden)
+        {
+            _ordenActual = nuevoOrden;
+            _currentPage = 1;
+            MostrarPaginaFiltrada();
+        }
+
+        private void MostrarPaginaFiltrada()
+        {
+            bool sinFiltro = string.IsNullOrEmpty(_searchText) && string.IsNullOrEmpty(_searchDni);
+            IEnumerable<PresupuestoDetalleDto> query = sinFiltro
+                ? _todosLosPresupuestos
+                : _todosLosPresupuestos.Where(item => item != null && UiHelpers.CoincideFiltro(item, _searchText, _searchDni));
+
+            query = _ordenActual switch
+            {
+                OrdenClientes.AlfabeticoAsc => query
+                    .OrderBy(p => p.Cliente ?? string.Empty, StringComparer.CurrentCultureIgnoreCase)
+                    .ThenByDescending(p => p.Id),
+                OrdenClientes.AlfabeticoDesc => query
+                    .OrderByDescending(p => p.Cliente ?? string.Empty, StringComparer.CurrentCultureIgnoreCase)
+                    .ThenByDescending(p => p.Id),
+                _ => query
+            };
+
+            var filtrados = query.ToList();
+
+            int totalCount = filtrados.Count;
+            int size = _pageSize > 0 ? _pageSize : 10;
+            int totalPages = (int)Math.Ceiling((double)totalCount / size);
+            _totalPages = totalPages > 0 ? totalPages : 1;
+
+            if (_currentPage > _totalPages) _currentPage = _totalPages;
+            if (_currentPage < 1) _currentPage = 1;
+
+            var itemsPagina = filtrados
+                .Skip((_currentPage - 1) * size)
+                .Take(size)
+                .ToList();
+
+            var paged = new PagedResult<PresupuestoDetalleDto>(itemsPagina, totalCount, _currentPage, size);
+            _view.MostrarListado(paged);
+        }
+
+        public Task IrPaginaAnteriorAsync()
+        {
+            if (_currentPage > 1)
+            {
+                _currentPage--;
+                MostrarPaginaFiltrada();
+            }
+            return Task.CompletedTask;
+        }
+
+        public Task IrPaginaSiguienteAsync()
+        {
+            if (_currentPage < _totalPages)
+            {
+                _currentPage++;
+                MostrarPaginaFiltrada();
+            }
+            return Task.CompletedTask;
+        }
+
+        public Task CambiarTamanoPaginaAsync(int nuevoTamano)
         {
             if (nuevoTamano != _pageSize)
             {
                 _pageSize = nuevoTamano;
                 _currentPage = 1;
-                await CargarListadoAsync();
+                MostrarPaginaFiltrada();
             }
+            return Task.CompletedTask;
         }
 
         public async Task CargarAlertasAsync()
@@ -92,8 +271,12 @@ namespace BudgetManager.Coordinadores
                 return;
             }
 
-            _ultimosGrupos = AgrupadorDeudores.AgruparPorMes(result.Data, DateTime.Now.Month);
+            ActualizarAlertasDesdeListado(result.Data);
+        }
 
+        private void ActualizarAlertasDesdeListado(IEnumerable<PresupuestoDetalleDto> listado)
+        {
+            _ultimosGrupos = AgrupadorDeudores.AgruparPorMes(listado, DateTime.Now.Month);
             _view.MostrarAlertas(_ultimosGrupos, _alertasDescartadas);
         }
 

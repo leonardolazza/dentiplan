@@ -136,7 +136,7 @@ namespace BudgetManager
                 // ---- Pagos ----
                 builder.DrawSectionTitle("Pagos registrados");
                 var ps = (pagos ?? Array.Empty<PagoDto>()).ToList();
-                double[] colWPagos = { 110, 495 - 110 - 130, 130 };
+                double[] colWPagos = { 100, 140, 495 - 100 - 140 - 130, 130 };
                 var rowsPagos = new List<string[]>();
                 decimal totalPagos = 0m;
                 foreach (var pg in ps)
@@ -146,13 +146,14 @@ namespace BudgetManager
                     {
                         pg.FechaPago.ToString("dd/MM/yyyy"),
                         "Pago #" + pg.Id,
+                        string.IsNullOrEmpty(pg.Modalidad) ? "Efectivo" : pg.Modalidad,
                         pg.MontoPagado.ToString("C2", culture)
                     });
                 }
                 builder.DrawGenericTable(
-                    new[] { "Fecha", "Detalle", "Monto" },
+                    new[] { "Fecha", "Detalle", "Modalidad", "Monto" },
                     colWPagos, rowsPagos,
-                    new[] { false, false, true });
+                    new[] { false, false, false, true });
 
                 // Total de pagos
                 if (ps.Count > 0)
@@ -164,6 +165,113 @@ namespace BudgetManager
                         ("Total abonado", totalPagos.ToString("C2", culture))
                     });
                 }
+
+                builder.FinalizeLastPage();
+                document.Save(filePath);
+            }
+        }
+
+        /// <summary>
+        /// Genera un comprobante / recibo en PDF de un pago individual registrado sobre un presupuesto.
+        /// </summary>
+        public static void GenerarPdfReciboPago(
+            string filePath,
+            string clienteNombre,
+            string clienteContacto,
+            int presupuestoId,
+            string tratamiento,
+            PagoDto pago,
+            decimal saldoPendienteRestante)
+        {
+            var culture = CultureInfo.CreateSpecificCulture("es-AR");
+
+            using (var document = new PdfDocument())
+            {
+                document.Info.Title = $"Recibo de Pago #{pago.Id}";
+                document.Info.Author = "DentiPlan";
+
+                var builder = new PdfBuilder(document, culture, "RECIBO DE PAGO", $"Comprobante de Pago #{pago.Id}");
+
+                builder.DrawSectionTitle("Datos del comprobante");
+                builder.DrawFieldTable(new List<(string, string)>
+                {
+                    ("N.º de Recibo", $"#{pago.Id}"),
+                    ("Fecha de Pago", pago.FechaPago.ToString("dd/MM/yyyy HH:mm")),
+                    ("Paciente", clienteNombre),
+                    ("Contacto", clienteContacto),
+                    ("Presupuesto", $"#{presupuestoId} - {(string.IsNullOrWhiteSpace(tratamiento) ? "(sin tratamiento)" : tratamiento)}"),
+                    ("Medio de Pago", string.IsNullOrWhiteSpace(pago.Modalidad) ? "Efectivo" : pago.Modalidad),
+                    ("Monto Abonado", pago.MontoPagado.ToString("C2", culture)),
+                    ("Saldo Pendiente", saldoPendienteRestante.ToString("C2", culture))
+                });
+
+                builder.DrawConformityAndSignatures();
+                builder.FinalizeLastPage();
+                document.Save(filePath);
+            }
+        }
+
+        /// <summary>
+        /// Genera un reporte mensual de ingresos en PDF con el listado de pagos, desglose por medio
+        /// de pago (Efectivo, Transferencia, Tarjeta) y total general del período.
+        /// </summary>
+        public static void GenerarPdfReporteIngresos(
+            string filePath,
+            string mesNombre,
+            int anio,
+            IEnumerable<ReporteIngresoDto> ingresos)
+        {
+            var culture = CultureInfo.CreateSpecificCulture("es-AR");
+            var lista = (ingresos ?? Array.Empty<ReporteIngresoDto>()).ToList();
+
+            decimal totalGeneral = lista.Sum(i => i.MontoPagado);
+            decimal totalEfectivo = lista
+                .Where(i => string.IsNullOrWhiteSpace(i.Modalidad) || i.Modalidad.Equals("Efectivo", StringComparison.OrdinalIgnoreCase))
+                .Sum(i => i.MontoPagado);
+            decimal totalTransferencia = lista
+                .Where(i => string.Equals(i.Modalidad, "Transferencia", StringComparison.OrdinalIgnoreCase))
+                .Sum(i => i.MontoPagado);
+            decimal totalTarjeta = lista
+                .Where(i => string.Equals(i.Modalidad, "Tarjeta", StringComparison.OrdinalIgnoreCase))
+                .Sum(i => i.MontoPagado);
+
+            using (var document = new PdfDocument())
+            {
+                document.Info.Title = $"Reporte de Ingresos - {mesNombre} {anio}";
+                document.Info.Author = "DentiPlan";
+
+                var builder = new PdfBuilder(document, culture, "REPORTE DE INGRESOS", $"Período: {mesNombre} {anio}");
+
+                builder.DrawSectionTitle("Resumen del período");
+                builder.DrawFieldTable(new List<(string, string)>
+                {
+                    ("Período", $"{mesNombre} {anio}"),
+                    ("Cantidad de pagos", lista.Count.ToString()),
+                    ("Subtotal Efectivo", totalEfectivo.ToString("C2", culture)),
+                    ("Subtotal Transferencia", totalTransferencia.ToString("C2", culture)),
+                    ("Subtotal Tarjeta", totalTarjeta.ToString("C2", culture)),
+                    ("TOTAL GENERAL", totalGeneral.ToString("C2", culture))
+                });
+
+                builder.DrawSectionTitle("Detalle de ingresos");
+                double[] colW = { 75, 130, 130, 80, 80 };
+                var rows = new List<string[]>();
+                foreach (var item in lista)
+                {
+                    rows.Add(new[]
+                    {
+                        item.FechaPago.ToString("dd/MM/yyyy"),
+                        item.NombreCliente ?? "(sin cliente)",
+                        item.Tratamiento ?? "(sin tratamiento)",
+                        string.IsNullOrWhiteSpace(item.Modalidad) ? "Efectivo" : item.Modalidad,
+                        item.MontoPagado.ToString("C2", culture)
+                    });
+                }
+
+                builder.DrawGenericTable(
+                    new[] { "Fecha", "Paciente", "Tratamiento", "Medio", "Monto" },
+                    colW, rows,
+                    new[] { false, false, false, false, true });
 
                 builder.FinalizeLastPage();
                 document.Save(filePath);
@@ -210,7 +318,6 @@ namespace BudgetManager
             private readonly string _titulo;
             private readonly string _subtitulo;
 
-            public XFont FontBrand { get; }
             public XFont FontHeaderTitle { get; }
             public XFont FontSection { get; }
             public XFont FontLabel { get; }
@@ -242,7 +349,6 @@ namespace BudgetManager
                     try { PdfSharp.Fonts.GlobalFontSettings.FontResolver = new WindowsFontResolver(); }
                     catch { /* entorno sin fuentes del sistema: se usaran las de fallback de PdfSharp */ }
                 }
-                FontBrand = new XFont("Arial", 13, XFontStyleEx.Bold);
                 FontHeaderTitle = new XFont("Georgia", 22, XFontStyleEx.Bold);
                 FontSection = new XFont("Georgia", 15, XFontStyleEx.Bold);
                 FontLabel = new XFont("Arial", 9.5, XFontStyleEx.Bold);
@@ -265,7 +371,7 @@ namespace BudgetManager
                 double w = _page.Width.Point;
                 _contentWidth = w - 2 * _margin;
                 DrawHeader(w);
-                _contentTop = 100;
+                _contentTop = BudgetManager.Models.Catalogos.ConsultorioConfigService.Actual.TieneDatos ? 112 : 100;
                 _y = _contentTop;
                 _pageBottom = _page.Height.Point - 46;
                 _pageNumber++;
@@ -273,25 +379,67 @@ namespace BudgetManager
 
             private void DrawHeader(double pageWidth)
             {
+                var cfg = BudgetManager.Models.Catalogos.ConsultorioConfigService.Actual;
+                double headerH = cfg.TieneDatos ? 90 : 78;
+
                 // Banda de marca
-                _gfx.DrawRectangle(_brushTeal, new XRect(0, 0, pageWidth, 78));
+                _gfx.DrawRectangle(_brushTeal, new XRect(0, 0, pageWidth, headerH));
+
+                double textX = _margin;
+
+                // Logo opcional del consultorio (si está configurado y el archivo existe)
+                if (!string.IsNullOrWhiteSpace(cfg.LogoPath) && File.Exists(cfg.LogoPath))
+                {
+                    try
+                    {
+                        using var img = XImage.FromFile(cfg.LogoPath);
+                        double maxH = headerH - 20;
+                        double maxW = 54;
+                        double ratio = Math.Min(maxW / img.PixelWidth, maxH / img.PixelHeight);
+                        double drawW = img.PixelWidth * ratio;
+                        double drawH = img.PixelHeight * ratio;
+                        _gfx.DrawImage(img, _margin, (headerH - drawH) / 2, drawW, drawH);
+                        textX = _margin + drawW + 12;
+                    }
+                    catch
+                    {
+                        // Si el archivo de imagen falla o está corrupto, seguimos sin logo.
+                    }
+                }
 
                 // Título principal del documento
                 _gfx.DrawString(_titulo, FontHeaderTitle, XBrushes.White,
-                    new XPoint(_margin, 22));
-                _gfx.DrawString(_subtitulo, new XFont("Arial", 9, XFontStyleEx.Regular),
-                    XBrushes.White, new XPoint(_margin, 52));
+                    new XPoint(textX, 20));
+
+                string sub = !string.IsNullOrWhiteSpace(cfg.NombreConsultorio)
+                    ? $"{cfg.NombreConsultorio.Trim()} — {_subtitulo}"
+                    : _subtitulo;
+                _gfx.DrawString(sub, new XFont("Arial", 9.5, XFontStyleEx.Bold),
+                    XBrushes.White, new XPoint(textX, 49));
+
+                if (cfg.TieneDatos)
+                {
+                    string contacto = cfg.ResumenContacto();
+                    if (!string.IsNullOrWhiteSpace(contacto))
+                    {
+                        _gfx.DrawString(contacto, new XFont("Arial", 8, XFontStyleEx.Regular),
+                            XBrushes.White, new XPoint(textX, 66));
+                    }
+                }
 
                 // Fecha de emisión a la derecha
                 _gfx.DrawString("Emitido: " + DateTime.Now.ToString("dd/MM/yyyy"),
                     new XFont("Arial", 9, XFontStyleEx.Regular), XBrushes.White,
-                    new XRect(0, 30, pageWidth - _margin, 20), XStringFormats.TopRight);
+                    new XRect(0, 26, pageWidth - _margin, 20), XStringFormats.TopRight);
             }
 
             private void FinalizePage()
             {
                 double h = _page.Height.Point;
+                var cfg = BudgetManager.Models.Catalogos.ConsultorioConfigService.Actual;
                 string footer = $"Página {_pageNumber}";
+                if (!string.IsNullOrWhiteSpace(cfg.NombreConsultorio))
+                    footer += $"  ·  {cfg.NombreConsultorio.Trim()}";
                 _gfx.DrawString(footer, FontSmall, XBrushes.Gray,
                     new XPoint(_margin, h - 30));
             }
@@ -573,19 +721,6 @@ namespace BudgetManager
 
                 _y = lineY + 30;
             }
-        }
-
-        private static string BuscarLogoPath()
-        {
-            // Ruta relativa al directorio del ejecutable (carpeta imagenes/ copiada al output).
-            var path = AppPaths.LogoPdfPath;
-            if (File.Exists(path)) return path;
-
-            // Fallback: buscar en la raiz del proyecto solo durante desarrollo.
-            var devPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "imagenes", "logo_nuevo_sin_fondo.png");
-            if (File.Exists(devPath)) return devPath;
-
-            return path;
         }
     }
 }

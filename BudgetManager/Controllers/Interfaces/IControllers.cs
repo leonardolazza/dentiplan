@@ -23,15 +23,18 @@ namespace BudgetManager.Controllers.Interfaces
     public interface IClienteController
     {
         Task<OperationResult<ClienteDto?>> GetByIdAsync(int id);
+        Task<OperationResult<ClienteDto?>> GetByDniAsync(string dni);
         Task<OperationResult<bool>> EliminarClienteCascadaAsync(int idCliente);
     }
 
     public interface IPagoController
     {
         Task<OperationResult<bool>> RegistrarPagoAsync(CreatePagoDto dto);
+        Task<OperationResult<bool>> AnularPagoAsync(int idPago);
         Task<OperationResult<IEnumerable<ReporteIngresoDto>>> GetReporteIngresosAsync(int mes, int anio);
         Task<OperationResult<IEnumerable<IngresoMensualDto>>> GetIngresosPorMesAsync(DateTime desde, DateTime hasta);
         Task<OperationResult<IEnumerable<PagoDto>>> GetByClienteIdAsync(int clienteId);
+        Task<OperationResult<IEnumerable<PagoDto>>> GetByPresupuestoIdAsync(int presupuestoId);
     }
 
     public interface IAnotacionController

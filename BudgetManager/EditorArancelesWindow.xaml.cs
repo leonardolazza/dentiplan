@@ -48,7 +48,76 @@ namespace BudgetManager
             {
                 if (t != null) IrAFila(t.Codigo);
             };
+            CargarCombosMasivos();
             CargarFilas();
+        }
+
+        private void CargarCombosMasivos()
+        {
+            if (CmbCapituloMasivo == null) return;
+            CmbCapituloMasivo.Items.Clear();
+            CmbCapituloMasivo.Items.Add("Todos");
+            foreach (var cap in CatalogoTratamientos.Capitulos)
+                CmbCapituloMasivo.Items.Add(cap);
+            CmbCapituloMasivo.SelectedIndex = 0;
+        }
+
+        private void BtnAplicarPorcentaje_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string raw = TxtPorcentajeMasivo?.Text?.Trim() ?? string.Empty;
+                decimal pct = Helpers.DecimalExtensions.ParseMonto(raw);
+                if (pct == 0m && !decimal.TryParse(raw.Replace(",", "."), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out pct))
+                {
+                    MostrarAviso("Ingrese un porcentaje válido distinto de cero (ej. 15 o -10).", "Porcentaje inválido", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                if (pct == 0m)
+                {
+                    MostrarAviso("El porcentaje debe ser distinto de cero.", "Porcentaje inválido", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                if (pct <= -100m)
+                {
+                    MostrarAviso("El descuento porcentual no puede ser igual o menor a -100%.", "Porcentaje inválido", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                string capitulo = CmbCapituloMasivo?.SelectedItem?.ToString() ?? "Todos";
+                decimal multiplo = 0m;
+                if (CmbRedondeoMasivo?.SelectedItem is System.Windows.Controls.ComboBoxItem item &&
+                    item.Tag != null &&
+                    decimal.TryParse(item.Tag.ToString(), out decimal m))
+                {
+                    multiplo = m;
+                }
+
+                int cant = AplicarPorcentaje(pct, capitulo, multiplo);
+                MostrarAviso(
+                    $"Se aplicó un ajuste de {pct:+0.##;-0.##}% sobre {cant} prestación(es) ({capitulo}).\n\nPulse 'Guardar cambios' para confirmar en aranceles.json.",
+                    "Ajuste aplicado en vista", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MostrarAviso($"No se pudo aplicar el porcentaje: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnRestaurarBase_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string capitulo = CmbCapituloMasivo?.SelectedItem?.ToString() ?? "Todos";
+                int cant = RestaurarPreciosBase(capitulo);
+                MostrarAviso(
+                    $"Se restauraron {cant} prestación(es) ({capitulo}) a sus precios base del nomenclador.\n\nPulse 'Guardar cambios' para confirmar en aranceles.json.",
+                    "Precios base restaurados en vista", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MostrarAviso($"No se pudieron restaurar los precios base: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private void IrAFila(string codigo)
@@ -148,10 +217,79 @@ namespace BudgetManager
         }
 
         /// <summary>
-        /// Indica si hay filas con precio distinto al base (cambios sin guardar), para
-        /// preguntar al cerrar la ventana (ID-018).
+        /// Indica si hay filas con precio distinto al vigente guardado (cambios sin guardar), para
+        /// preguntar al cerrar la ventana (ID-018). Compara contra el override vigente (si existe)
+        /// o contra el precio base cuando no hay override guardado.
         /// </summary>
-        internal bool HayCambiosSinGuardar() => _filas.Any(f => f.Precio != f.PrecioBase);
+        internal bool HayCambiosSinGuardar() => _filas.Any(f => f.Precio != ObtenerPrecioGuardado(f));
+
+        private static decimal ObtenerPrecioGuardado(FilaArancel fila) =>
+            CatalogoTratamientos.Overrides.TryGetValue(fila.Codigo, out var overrideGuardado)
+                ? overrideGuardado
+                : fila.PrecioBase;
+
+        /// <summary>
+        /// Aplica un ajuste porcentual (p.ej. +15% o -10%) a todas las filas o solo al capítulo
+        /// indicado ("Todos" o vacío/null aplica a todas). Permite redondear el resultado al
+        /// múltiplo indicado (p.ej. 100 o 500; si redondeoMultiplo &lt;= 1 redondea a 2 decimales).
+        /// Devuelve la cantidad de filas modificadas. No persiste en disco hasta pulsar Guardar.
+        /// </summary>
+        public int AplicarPorcentaje(decimal porcentaje, string? capitulo = null, decimal redondeoMultiplo = 0m)
+        {
+            bool filtrarCapitulo = !string.IsNullOrWhiteSpace(capitulo) &&
+                                   !capitulo.Equals("Todos", StringComparison.OrdinalIgnoreCase);
+            decimal factor = 1m + (porcentaje / 100m);
+            int modificadas = 0;
+
+            foreach (var fila in _filas)
+            {
+                if (filtrarCapitulo && !string.Equals(fila.Capitulo, capitulo, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                decimal nuevo = fila.Precio * factor;
+                if (redondeoMultiplo > 1m)
+                {
+                    nuevo = Math.Round(nuevo / redondeoMultiplo, 0, MidpointRounding.AwayFromZero) * redondeoMultiplo;
+                }
+                else
+                {
+                    nuevo = Math.Round(nuevo, 2, MidpointRounding.AwayFromZero);
+                }
+
+                if (nuevo < 0m) nuevo = 0m;
+                fila.Precio = nuevo;
+                modificadas++;
+            }
+
+            GridAranceles?.Items.Refresh();
+            return modificadas;
+        }
+
+        /// <summary>
+        /// Restaura el precio de todas las filas (o del capítulo indicado) a su PrecioBase del nomenclador.
+        /// No persiste en disco hasta pulsar Guardar.
+        /// </summary>
+        public int RestaurarPreciosBase(string? capitulo = null)
+        {
+            bool filtrarCapitulo = !string.IsNullOrWhiteSpace(capitulo) &&
+                                   !capitulo.Equals("Todos", StringComparison.OrdinalIgnoreCase);
+            int restauradas = 0;
+
+            foreach (var fila in _filas)
+            {
+                if (filtrarCapitulo && !string.Equals(fila.Capitulo, capitulo, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (fila.Precio != fila.PrecioBase)
+                {
+                    fila.Precio = fila.PrecioBase;
+                    restauradas++;
+                }
+            }
+
+            GridAranceles?.Items.Refresh();
+            return restauradas;
+        }
 
         private void BtnCerrar_Click(object sender, RoutedEventArgs e)
         {

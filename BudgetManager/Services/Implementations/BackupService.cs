@@ -87,6 +87,177 @@ namespace BudgetManager.Services.Implementations
             }
         }
 
+        public async Task<OperationResult<bool>> ExportarBackupAAsync(string rutaDestino)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(rutaDestino))
+                    return OperationResult<bool>.Fail("Debe indicar una ruta de destino válida para exportar el backup.");
+
+                if (!File.Exists(_dbSourcePath))
+                {
+                    return OperationResult<bool>.Fail(
+                        "No se encontró el archivo de base de datos para exportar.");
+                }
+
+                string fullTarget = Path.GetFullPath(rutaDestino);
+                string? targetDir = Path.GetDirectoryName(fullTarget);
+                if (!string.IsNullOrEmpty(targetDir))
+                    Directory.CreateDirectory(targetDir);
+
+                VolcarWalYCheckpoint();
+
+                string temp = fullTarget + ".tmp";
+                File.Copy(_dbSourcePath, temp, overwrite: true);
+                if (File.Exists(fullTarget)) File.Delete(fullTarget);
+                File.Move(temp, fullTarget);
+
+                await EscribirInstructivoAsync(fullTarget);
+                return OperationResult<bool>.Ok(true, $"Backup exportado con éxito en:\n{fullTarget}");
+            }
+            catch (Exception ex)
+            {
+                return OperationResult<bool>.Fail($"Error al exportar el backup: {ex.Message}");
+            }
+        }
+
+        public bool ValidarArchivoBackup(string rutaArchivo, out string motivoError)
+        {
+            motivoError = string.Empty;
+            if (string.IsNullOrWhiteSpace(rutaArchivo) || !File.Exists(rutaArchivo))
+            {
+                motivoError = "El archivo seleccionado no existe.";
+                return false;
+            }
+
+            try
+            {
+                var info = new FileInfo(rutaArchivo);
+                if (info.Length < 100)
+                {
+                    motivoError = "El archivo seleccionado está vacío o no es una base de datos SQLite válida.";
+                    return false;
+                }
+
+                // Verificar cabecera mágica de SQLite 3 ("SQLite format 3\0")
+                byte[] header = new byte[16];
+                using (var fs = new FileStream(rutaArchivo, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    if (fs.Read(header, 0, 16) < 16)
+                    {
+                        motivoError = "No se pudo leer el encabezado del archivo.";
+                        return false;
+                    }
+                }
+                string magic = System.Text.Encoding.ASCII.GetString(header, 0, 15);
+                if (magic != "SQLite format 3")
+                {
+                    motivoError = "El archivo no tiene formato SQLite 3 válido.";
+                    return false;
+                }
+
+                var cs = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+                {
+                    DataSource = rutaArchivo,
+                    Mode = Microsoft.Data.Sqlite.SqliteOpenMode.ReadOnly,
+                    Pooling = false
+                }.ToString();
+
+                using var conn = new Microsoft.Data.Sqlite.SqliteConnection(cs);
+                conn.Open();
+
+                using (var cmdIntegrity = conn.CreateCommand())
+                {
+                    cmdIntegrity.CommandText = "PRAGMA integrity_check;";
+                    var res = cmdIntegrity.ExecuteScalar()?.ToString();
+                    if (!string.Equals(res, "ok", StringComparison.OrdinalIgnoreCase))
+                    {
+                        motivoError = $"La verificación de integridad de SQLite falló: {res}";
+                        return false;
+                    }
+                }
+
+                using (var cmdTablas = conn.CreateCommand())
+                {
+                    cmdTablas.CommandText =
+                        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('Clientes','Presupuestos','Pagos');";
+                    int count = Convert.ToInt32(cmdTablas.ExecuteScalar());
+                    if (count < 3)
+                    {
+                        motivoError = "El archivo SQLite no contiene las tablas de DentiPlan (Clientes, Presupuestos, Pagos).";
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                motivoError = $"El archivo no es una base de datos SQLite válida: {ex.Message}";
+                return false;
+            }
+        }
+
+        public async Task<OperationResult<bool>> RestaurarBackupDesdeAsync(string rutaOrigen)
+        {
+            try
+            {
+                if (!ValidarArchivoBackup(rutaOrigen, out string motivo))
+                    return OperationResult<bool>.Fail(motivo);
+
+                string fullOrigen = Path.GetFullPath(rutaOrigen);
+                string fullDestino = Path.GetFullPath(_dbSourcePath);
+                if (string.Equals(fullOrigen, fullDestino, StringComparison.OrdinalIgnoreCase))
+                    return OperationResult<bool>.Fail("El archivo seleccionado ya es la base de datos activa.");
+
+                // 1) Si ya existe una base activa, hacer un backup preventivo antes de sobrescribir.
+                if (File.Exists(fullDestino))
+                {
+                    await BackupNowAsync();
+                }
+
+                // 2) Volcar y liberar pools de conexiones SQLite sobre la base activa para poder reemplazarla.
+                VolcarWalYCheckpoint();
+                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+
+                string? dirDestino = Path.GetDirectoryName(fullDestino);
+                if (!string.IsNullOrEmpty(dirDestino))
+                    Directory.CreateDirectory(dirDestino);
+
+                // 3) Copia atómica y limpieza de archivos -wal / -shm viejos para que no corrompan el archivo restaurado.
+                string temp = fullDestino + ".restore.tmp";
+                File.Copy(fullOrigen, temp, overwrite: true);
+
+                string walPath = fullDestino + "-wal";
+                string shmPath = fullDestino + "-shm";
+                if (File.Exists(walPath)) { try { File.Delete(walPath); } catch { } }
+                if (File.Exists(shmPath)) { try { File.Delete(shmPath); } catch { } }
+
+                File.Copy(temp, fullDestino, overwrite: true);
+                try { File.Delete(temp); } catch { }
+
+                // 4) Aplicar migraciones pendientes si el backup era de una versión anterior (ej. sin columna modalidad en Pagos).
+                try
+                {
+                    var options = new DbContextOptionsBuilder<BudgetDbContext>()
+                        .UseSqlite($"Data Source={fullDestino}")
+                        .Options;
+                    using var ctx = new BudgetDbContext(options);
+                    await ctx.Database.MigrateAsync();
+                }
+                catch
+                {
+                    // Si la BD fue creada con EnsureCreated en tests, MigrateAsync puede no aplicar; la copia ya quedó lista.
+                }
+
+                return OperationResult<bool>.Ok(true, "Base de datos restaurada con éxito. Los datos ya están disponibles.");
+            }
+            catch (Exception ex)
+            {
+                return OperationResult<bool>.Fail($"Error al restaurar el backup: {ex.Message}");
+            }
+        }
+
         /// <summary>
         /// Fuerza el volcado del WAL al archivo de base de datos principal para que un
         /// File.Copy posterior incluya las transacciones confirmadas. No lanza: si no se

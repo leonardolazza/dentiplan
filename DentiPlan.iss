@@ -6,7 +6,7 @@
 ; Compilar con: ISCC.exe DentiPlan.iss
 
 #define MyAppName "DentiPlan"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "leonardo lazzaroni"
 #define MyAppExeName "DentiPlan.exe"
 

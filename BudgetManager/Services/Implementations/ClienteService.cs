@@ -13,11 +13,15 @@ namespace BudgetManager.Services.Implementations
     public class ClienteService : IClienteService
     {
         private readonly IClienteRepository _clienteRepository;
-        private readonly IPresupuestoRepository _presupuestoRepository;
-        private readonly IPagoRepository _pagoRepository;
-        private readonly IAnotacionRepository _anotacionRepository;
-        private readonly ICuotaRepository _cuotaRepository;
         private readonly IUnitOfWorkFactory _uowFactory;
+
+        public ClienteService(
+            IClienteRepository clienteRepository,
+            IUnitOfWorkFactory uowFactory)
+        {
+            _clienteRepository = clienteRepository;
+            _uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
+        }
 
         public ClienteService(
             IClienteRepository clienteRepository,
@@ -26,13 +30,8 @@ namespace BudgetManager.Services.Implementations
             IAnotacionRepository anotacionRepository,
             ICuotaRepository cuotaRepository,
             IUnitOfWorkFactory uowFactory)
+            : this(clienteRepository, uowFactory)
         {
-            _clienteRepository = clienteRepository;
-            _presupuestoRepository = presupuestoRepository;
-            _pagoRepository = pagoRepository;
-            _anotacionRepository = anotacionRepository;
-            _cuotaRepository = cuotaRepository;
-            _uowFactory = uowFactory ?? throw new ArgumentNullException(nameof(uowFactory));
         }
 
         public async Task<ClienteDto?> GetByIdAsync(int id)
@@ -41,6 +40,24 @@ namespace BudgetManager.Services.Implementations
                 throw new ValidationException("El ID del cliente debe ser mayor a cero.");
 
             var cliente = await _clienteRepository.GetByIdAsync(id);
+            if (cliente == null) return null;
+
+            return new ClienteDto
+            {
+                Id = cliente.Id,
+                Nombre = cliente.Nombre,
+                Contacto = cliente.Contacto,
+                Dni = cliente.Dni,
+                Activo = cliente.Activo
+            };
+        }
+
+        public async Task<ClienteDto?> GetByDniAsync(string dni)
+        {
+            if (string.IsNullOrWhiteSpace(dni))
+                return null;
+
+            var cliente = await _clienteRepository.GetByDniAsync(dni.Trim());
             if (cliente == null) return null;
 
             return new ClienteDto

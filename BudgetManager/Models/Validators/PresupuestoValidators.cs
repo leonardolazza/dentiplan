@@ -39,6 +39,21 @@ namespace BudgetManager.Models.Validators
 
             RuleFor(x => x.ValidezDias)
                 .GreaterThan(0).WithMessage("La validez en días debe ser mayor a cero.");
+
+            RuleFor(x => x.NuevoNombre)
+                .NotEmpty().WithMessage("El nombre del cliente no puede estar vacío.")
+                .MaximumLength(200).WithMessage("El nombre del cliente no puede exceder los 200 caracteres.")
+                .When(x => x.NuevoNombre != null);
+
+            RuleFor(x => x.NuevoContacto)
+                .NotEmpty().WithMessage("El contacto del cliente no puede estar vacío.")
+                .MaximumLength(200).WithMessage("El contacto del cliente no puede exceder los 200 caracteres.")
+                .When(x => x.NuevoContacto != null);
+
+            RuleFor(x => x.NuevoDni)
+                .NotEmpty().WithMessage("El DNI del cliente no puede estar vacío.")
+                .MaximumLength(50).WithMessage("El DNI no puede exceder los 50 caracteres.")
+                .When(x => x.NuevoDni != null);
         }
     }
 

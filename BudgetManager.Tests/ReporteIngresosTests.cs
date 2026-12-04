@@ -86,6 +86,7 @@ namespace BudgetManager.Tests
 
             public Task<IEnumerable<IngresoMensualDto>> GetIngresosPorMesAsync(DateTime d, DateTime h, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<IngresoMensualDto>());
             public Task<IEnumerable<PagoDto>> GetByClienteIdAsync(int id, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<PagoDto>());
+            public Task<IEnumerable<PagoDto>> GetByPresupuestoIdAsync(int id, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<PagoDto>());
 
             public Task<Pago?> GetByIdAsync(int id, BudgetDbContext? context = null) => Task.FromResult<Pago?>(null);
             public Task<int> SoftDeleteByClienteIdAsync(int clienteId, BudgetDbContext? context = null) => Task.FromResult(0);
@@ -149,10 +150,12 @@ namespace BudgetManager.Tests
 
             public Task<IEnumerable<PagoDto>> GetAllActiveAsync() => Task.FromResult(Enumerable.Empty<PagoDto>());
             public Task<bool> RegistrarPagoAsync(CreatePagoDto dto) => Task.FromResult(true);
+            public Task<bool> AnularPagoAsync(int idPago) => Task.FromResult(true);
             public Task<IEnumerable<ReporteIngresoDto>> GetReporteIngresosAsync(int mes, int anio)
                 => Task.FromResult(_reporte);
             public Task<IEnumerable<IngresoMensualDto>> GetIngresosPorMesAsync(DateTime d, DateTime h) => Task.FromResult(Enumerable.Empty<IngresoMensualDto>());
             public Task<IEnumerable<PagoDto>> GetByClienteIdAsync(int id) => Task.FromResult(Enumerable.Empty<PagoDto>());
+            public Task<IEnumerable<PagoDto>> GetByPresupuestoIdAsync(int id) => Task.FromResult(Enumerable.Empty<PagoDto>());
         }
 
         [Fact]
@@ -182,6 +185,43 @@ namespace BudgetManager.Tests
             var result = await controller.GetReporteIngresosAsync(13, 2026);
 
             result.Success.Should().BeFalse();
+        }
+
+        [Fact]
+        public void ReportesIngresosWindow_calcula_desglose_por_modalidad_y_exporta_CSV_y_PDF()
+        {
+            PdfSharp.Fonts.GlobalFontSettings.FontResolver = new WindowsFontResolver();
+
+            var lista = new List<ReporteIngresoDto>
+            {
+                new() { Id = 1, FechaPago = new DateTime(2026, 8, 5), NombreCliente = "Ana López", Tratamiento = "Endodoncia", Modalidad = "Efectivo", MontoPagado = 10000m },
+                new() { Id = 2, FechaPago = new DateTime(2026, 8, 12), NombreCliente = "Carlos Gómez", Tratamiento = "Corona", Modalidad = "Transferencia", MontoPagado = 25000m },
+                new() { Id = 3, FechaPago = new DateTime(2026, 8, 18), NombreCliente = "Laura Ruiz", Tratamiento = "Composite", Modalidad = "Tarjeta", MontoPagado = 15000m }
+            };
+
+            var (efectivo, transferencia, tarjeta, total) = ReportesIngresosWindow.CalcularDesglosePorModalidad(lista);
+            efectivo.Should().Be(10000m);
+            transferencia.Should().Be(25000m);
+            tarjeta.Should().Be(15000m);
+            total.Should().Be(50000m);
+
+            string csv = ReportesIngresosWindow.ConstruirCsvReporteIngresos(lista, "Agosto 2026");
+            csv.Should().Contain("Fecha;Paciente;Tratamiento;Medio de Pago;Monto");
+            csv.Should().Contain("Ana López;Endodoncia;Efectivo;");
+            csv.Should().Contain("Subtotal Transferencia;");
+            csv.Should().Contain("TOTAL GENERAL;");
+
+            string pdfTemp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"reporte_ingresos_test_{Guid.NewGuid():N}.pdf");
+            try
+            {
+                PresupuestoPdfGenerator.GenerarPdfReporteIngresos(pdfTemp, "Agosto", 2026, lista);
+                System.IO.File.Exists(pdfTemp).Should().BeTrue();
+                new System.IO.FileInfo(pdfTemp).Length.Should().BeGreaterThan(0);
+            }
+            finally
+            {
+                if (System.IO.File.Exists(pdfTemp)) System.IO.File.Delete(pdfTemp);
+            }
         }
 
         #endregion

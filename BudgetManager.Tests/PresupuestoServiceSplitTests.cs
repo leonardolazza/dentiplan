@@ -218,6 +218,7 @@ namespace BudgetManager.Tests
             public Task<IEnumerable<Pago>> GetByMesAnioAsync(int mes, int anio, BudgetDbContext? context = null) => Task.FromResult(Enumerable.Empty<Pago>());
             public Task<IEnumerable<IngresoMensualDto>> GetIngresosPorMesAsync(DateTime d, DateTime h, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<IngresoMensualDto>());
             public Task<IEnumerable<PagoDto>> GetByClienteIdAsync(int id, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<PagoDto>());
+            public Task<IEnumerable<PagoDto>> GetByPresupuestoIdAsync(int id, BudgetDbContext? c = null) => Task.FromResult(Enumerable.Empty<PagoDto>());
             public Task<int> InsertAsync(Pago p, BudgetDbContext? context = null) => Task.FromResult(0);
             public Task<int> SoftDeleteAsync(int id, BudgetDbContext? context = null) => Task.FromResult(0);
             public Task<int> SoftDeleteByPresupuestoIdAsync(int presupuestoId, BudgetDbContext? context = null) => Task.FromResult(0);

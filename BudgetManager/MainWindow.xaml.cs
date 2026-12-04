@@ -36,8 +36,9 @@ namespace BudgetManager
         // --- Estado de edición (lo mantiene la vista; lo lee el EditorCoordinator) ---
         private int _currentEditClienteId = -1;
         private int _currentEditBudgetId = -1;
+        private string _originalEditNombre = string.Empty;
+        private string _originalEditContacto = string.Empty;
         private string _originalEditDni = string.Empty;
-        private bool _alertsDismissed = false;
         private bool _cerrandoPorBackup = false;
 
         // Lista local de la página actual para filtrado en memoria
@@ -56,7 +57,7 @@ namespace BudgetManager
             _anotacionController = anotacionController;
             _backupService = backupService;
 
-            _presupuestoCoordinator = new PresupuestoCoordinator(_presupuestoController, this);
+            _presupuestoCoordinator = new PresupuestoCoordinator(_presupuestoController, this, _clienteController, _pagoController);
             _editorCoordinator = new EditorCoordinator(
                 _presupuestoController, _clienteController, _pagoController,
                 _anotacionController, this, _presupuestoCoordinator);
@@ -119,6 +120,18 @@ namespace BudgetManager
 
         private void TxtPagoBuscar_TextChanged(object sender, TextChangedEventArgs e) => AplicarFiltro();
 
+        private void CmbOrdenClientes_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_presupuestoCoordinator == null || cmbOrdenClientes == null) return;
+            var orden = cmbOrdenClientes.SelectedIndex switch
+            {
+                1 => OrdenClientes.AlfabeticoAsc,
+                2 => OrdenClientes.AlfabeticoDesc,
+                _ => OrdenClientes.Recientes
+            };
+            _presupuestoCoordinator.CambiarOrden(orden);
+        }
+
         private async void BtnPaginaAnterior_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _presupuestoCoordinator.IrPaginaAnteriorAsync());
         private async void BtnPaginaSiguiente_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _presupuestoCoordinator.IrPaginaSiguienteAsync());
 
@@ -178,12 +191,24 @@ namespace BudgetManager
                 MessageBox.Show($"No se pudo generar la historia del paciente: {ex.Message}", "Historia del paciente", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
-        private async void BtnBackup_Click(object sender, RoutedEventArgs e)
+        private void BtnBackup_Click(object sender, RoutedEventArgs e)
+        {
+            if (btnBackup?.ContextMenu != null)
+            {
+                btnBackup.ContextMenu.PlacementTarget = btnBackup;
+                btnBackup.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                btnBackup.ContextMenu.IsOpen = true;
+                return;
+            }
+            MenuBackupAhora_Click(sender, e);
+        }
+
+        private async void MenuBackupAhora_Click(object sender, RoutedEventArgs e)
         {
             var confirm = MessageBox.Show(
                 "¿Realmente desea generar un backup de la base de datos?\n\n" +
-                "Se guardará un respaldo completo en la carpeta Backups (junto al programa), " +
-                "con un instructivo que indica la fecha y el rango de datos resguardados.",
+                $"Se guardará un respaldo completo en:\n{AppPaths.BackupsDir}\n\n" +
+                "junto con un instructivo que indica la fecha y el rango de datos resguardados.",
                 "Confirmar backup de la base de datos",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
@@ -196,6 +221,71 @@ namespace BudgetManager
                 MessageBox.Show(result.Message, "Backup de la base de datos", MessageBoxButton.OK, MessageBoxImage.Information);
             else
                 MessageBox.Show(result.Message ?? "No se pudo generar el backup.", "Backup de la base de datos", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        private async void MenuExportarBackup_Click(object sender, RoutedEventArgs e)
+        {
+            var sfd = new SaveFileDialog
+            {
+                FileName = $"DentiPlan_Backup_{DateTime.Now:yyyyMMdd_HHmm}.db",
+                Filter = "Base de datos SQLite (*.db)|*.db",
+                Title = "Exportar backup de DentiPlan (USB / Drive / Carpeta)"
+            };
+            if (sfd.ShowDialog() != true) return;
+
+            var result = await _backupService.ExportarBackupAAsync(sfd.FileName);
+            if (result.Success)
+                MessageBox.Show(result.Message, "Exportar Backup", MessageBoxButton.OK, MessageBoxImage.Information);
+            else
+                MessageBox.Show(result.Message ?? "No se pudo exportar el backup.", "Exportar Backup", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        private async void MenuRestaurarBackup_Click(object sender, RoutedEventArgs e)
+        {
+            var ofd = new OpenFileDialog
+            {
+                InitialDirectory = Directory.Exists(AppPaths.BackupsDir) ? AppPaths.BackupsDir : AppPaths.DatabaseDir,
+                Filter = "Base de datos SQLite (*.db)|*.db|Todos los archivos (*.*)|*.*",
+                Title = "Seleccionar archivo de backup (.db) para restaurar"
+            };
+            if (ofd.ShowDialog() != true) return;
+
+            var confirm = MessageBox.Show(
+                $"¿Está seguro de que desea restaurar la base de datos desde:\n{ofd.FileName}?\n\n" +
+                "• Primero se verificará la integridad del archivo seleccionado.\n" +
+                "• Se guardará automáticamente un backup preventivo de sus datos actuales antes de reemplazarlos.",
+                "Confirmar Restauración de Base de Datos",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            var result = await _backupService.RestaurarBackupDesdeAsync(ofd.FileName);
+            if (result.Success)
+            {
+                LimpiarEditor();
+                MostrarTab(0);
+                await Helpers.SafeAsync.RunAsync(() => _presupuestoCoordinator.RefrescarTodoAsync());
+                MessageBox.Show(result.Message, "Restauración completada", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                MessageBox.Show(result.Message ?? "No se pudo restaurar el backup.", "Error al restaurar", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void MenuAbrirCarpetaBackups_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Directory.CreateDirectory(AppPaths.BackupsDir);
+                var psi = new System.Diagnostics.ProcessStartInfo(AppPaths.BackupsDir) { UseShellExecute = true };
+                System.Diagnostics.Process.Start(psi);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"No se pudo abrir la carpeta de backups: {ex.Message}", "Backup", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -248,6 +338,17 @@ namespace BudgetManager
         private void BtnCancelarEdicion_Click(object sender, RoutedEventArgs e) => _editorCoordinator.CancelarEdicion();
         private async void BtnEliminarCliente_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.EliminarClienteAsync());
         private async void BtnEditRegistrarPago_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.RegistrarPagoAsync());
+        private async void BtnAnularPago_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is int idPago && idPago > 0)
+                await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.AnularPagoAsync(idPago));
+        }
+
+        private async void BtnReciboPago_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is PagoDto pago)
+                await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.ExportarReciboPagoPdfAsync(pago));
+        }
         private async void BtnEditAgregarAnotacion_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.AgregarAnotacionAsync());
 
         private void BtnVerAnotacionesDetalle_Click(object sender, RoutedEventArgs e)
@@ -273,6 +374,44 @@ namespace BudgetManager
         {
             var editor = new EditorArancelesWindow { Owner = this };
             editor.ShowDialog();
+        }
+
+        private void BtnConfigConsultorio_Click(object sender, RoutedEventArgs e)
+        {
+            var ventana = new ConfiguracionConsultorioWindow { Owner = this };
+            ventana.ShowDialog();
+        }
+
+        private void BtnRecalcularAranceles_Click(object sender, RoutedEventArgs e)
+        {
+            string trat = txtEditTratamiento?.Text?.Trim() ?? string.Empty;
+            string desc = txtEditDescripcion?.Text ?? string.Empty;
+
+            var (recalculado, nuevoMonto, nuevaDesc) = UiHelpers.RecalcularPresupuestoConArancelesVigentes(trat, desc);
+            if (!recalculado || nuevoMonto <= 0m)
+            {
+                MessageBox.Show(
+                    "No se encontraron prestaciones del nomenclador para recalcular automáticamente.\n" +
+                    "Puede editar el Monto Total manualmente.",
+                    "Recalcular con aranceles actuales", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (txtEditMonto != null) txtEditMonto.Text = Helpers.DecimalExtensions.FormatMonto(nuevoMonto);
+            if (txtEditDescripcion != null) txtEditDescripcion.Text = nuevaDesc;
+
+            // Recalcular sugerencia de cuotas 40% / 20% / 20% / 20%
+            decimal sena = Math.Round(nuevoMonto * 0.40m, 2);
+            decimal cuota = Math.Round(nuevoMonto * 0.20m, 2);
+            decimal cuota3 = nuevoMonto - (sena + cuota + cuota);
+            if (txtEditPagoSenaMonto != null) txtEditPagoSenaMonto.Text = Helpers.DecimalExtensions.FormatMonto(sena);
+            if (txtEditPagoC1Monto != null) txtEditPagoC1Monto.Text = Helpers.DecimalExtensions.FormatMonto(cuota);
+            if (txtEditPagoC2Monto != null) txtEditPagoC2Monto.Text = Helpers.DecimalExtensions.FormatMonto(cuota);
+            if (txtEditPagoC3Monto != null) txtEditPagoC3Monto.Text = Helpers.DecimalExtensions.FormatMonto(cuota3);
+
+            MessageBox.Show(
+                $"Monto recalculado a {nuevoMonto:C2} según los aranceles vigentes.\n\nPulse 'Guardar Cambios' para confirmar.",
+                "Aranceles actualizados", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void DecimalTextBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
@@ -302,28 +441,33 @@ namespace BudgetManager
                 lblInfoPaginacion.Text = $"Página {paged.PageNumber} de {paged.TotalPages} (Total: {paged.TotalCount})";
             if (btnPaginaAnterior != null) btnPaginaAnterior.IsEnabled = paged.HasPreviousPage;
             if (btnPaginaSiguiente != null) btnPaginaSiguiente.IsEnabled = paged.HasNextPage;
-            AplicarFiltro();
+            if (dgvPresupuestos != null) dgvPresupuestos.ItemsSource = _listadoGeneral.ToList();
+        }
+
+        public void MostrarResumenDashboard(ResumenDashboardDto resumen)
+        {
+            if (resumen == null) return;
+            if (lblKpiCobradoMes != null)
+                lblKpiCobradoMes.Text = resumen.CobradoMesActual.ToString("C2");
+            if (lblKpiSaldoPendiente != null)
+                lblKpiSaldoPendiente.Text = resumen.SaldoPendienteTotal.ToString("C2");
+            if (lblKpiPresupuestos != null)
+            {
+                string extra = resumen.PresupuestosVencidos > 0
+                    ? $" · {resumen.PresupuestosVencidos} vencido(s)"
+                    : string.Empty;
+                lblKpiPresupuestos.Text = $"{resumen.PresupuestosActivos} activos · {resumen.PresupuestosSaldados} saldados{extra}";
+            }
         }
 
         public void AplicarFiltro()
         {
-            if (txtPagoBuscar == null || txtPagoBuscarDni == null || dgvPresupuestos == null) return;
+            if (txtPagoBuscar == null || txtPagoBuscarDni == null) return;
 
             string search = txtPagoBuscar.Text?.Trim() ?? string.Empty;
             string searchDni = txtPagoBuscarDni.Text?.Trim() ?? string.Empty;
 
-            // ID-014: Contains con OrdinalIgnoreCase evita el .ToLower() por celda en cada tecla.
-            var filtered = new List<PresupuestoDetalleDto>();
-            if (_listadoGeneral != null)
-            {
-                foreach (var item in _listadoGeneral)
-                {
-                    if (item == null) continue;
-                    if (UiHelpers.CoincideFiltro(item, search, searchDni))
-                        filtered.Add(item);
-                }
-            }
-            dgvPresupuestos.ItemsSource = filtered;
+            _presupuestoCoordinator.AplicarFiltro(search, searchDni);
         }
 
         public void MostrarAlertas(IEnumerable<GrupoDeudorMes> gruposDeudores, bool alertasDescartadas)
@@ -373,7 +517,6 @@ namespace BudgetManager
                 if (grpAlertas != null) grpAlertas.Visibility = Visibility.Collapsed;
                 if (btnAlertasHeader != null) btnAlertasHeader.Visibility = Visibility.Collapsed;
             }
-            _alertsDismissed = alertasDescartadas;
         }
 
         private void BtnVerAlertas_Click(object sender, RoutedEventArgs e) => _presupuestoCoordinator.VerAlertasSolicitado();
@@ -408,6 +551,11 @@ namespace BudgetManager
             txtCliNombre?.Clear();
             txtCliContacto?.Clear();
             txtCliDni?.Clear();
+            if (lblCliExistenteInfo != null)
+            {
+                lblCliExistenteInfo.Text = string.Empty;
+                lblCliExistenteInfo.Visibility = Visibility.Collapsed;
+            }
             txtPresTratamiento?.Clear();
             txtPresDoctor?.Clear();
             if (cmbPresEstado != null && cmbPresEstado.Items.Count > 0) cmbPresEstado.SelectedIndex = 0;
@@ -416,6 +564,34 @@ namespace BudgetManager
             if (txtPresMonto != null) txtPresMonto.Text = "0,00";
             if (cmbPresMes != null && cmbPresMes.Items.Count > 0) cmbPresMes.SelectedIndex = DateTime.Now.Month - 1;
             InicializarFechasAlta();
+        }
+
+        private async void TxtCliDni_LostFocus(object sender, RoutedEventArgs e)
+        {
+            string dni = txtCliDni?.Text?.Trim() ?? string.Empty;
+            await Helpers.SafeAsync.RunAsync(() => _presupuestoCoordinator.BuscarClienteExistentePorDniAsync(dni));
+        }
+
+        public void AutocompletarClienteExistente(ClienteDto? cliente)
+        {
+            if (cliente != null)
+            {
+                if (txtCliNombre != null) txtCliNombre.Text = cliente.Nombre;
+                if (txtCliContacto != null) txtCliContacto.Text = cliente.Contacto;
+                if (lblCliExistenteInfo != null)
+                {
+                    lblCliExistenteInfo.Text = $"✓ Paciente existente detectado: {cliente.Nombre} (se vinculará a su historial).";
+                    lblCliExistenteInfo.Visibility = Visibility.Visible;
+                }
+            }
+            else
+            {
+                if (lblCliExistenteInfo != null)
+                {
+                    lblCliExistenteInfo.Text = string.Empty;
+                    lblCliExistenteInfo.Visibility = Visibility.Collapsed;
+                }
+            }
         }
 
         public void InicializarFechasAlta()
@@ -460,10 +636,45 @@ namespace BudgetManager
                 campoMonto.Text = tratamiento.ArancelVigente.ToString("0.##", inv);
         }
 
-        // El encabezado ya no muestra logotipo (solo título + autor); se deja como no-op
-        // por si algún caller lo invoca, para no romper la firma pública.
-        public void MostrarLogo()
+        private void BtnSumarPrestacionAlta_Click(object sender, RoutedEventArgs e)
+            => SumarPrestacionACampos(txtPresTratamiento, txtPresMonto, txtPresDescripcion);
+
+        private void BtnSumarPrestacionEdit_Click(object sender, RoutedEventArgs e)
+            => SumarPrestacionACampos(txtEditTratamiento, txtEditMonto, txtEditDescripcion);
+
+        private static void SumarPrestacionACampos(
+            Controls.AutoCompleteTratamientoBox? campoTratamiento,
+            TextBox? campoMonto,
+            TextBox? campoDescripcion)
         {
+            if (campoTratamiento == null || campoMonto == null || campoDescripcion == null) return;
+
+            string textoActual = campoTratamiento.Text?.Trim() ?? string.Empty;
+            var prestacion = campoTratamiento.TratamientoSeleccionado ?? CatalogoTratamientos.Interpretar(textoActual);
+            if (prestacion == null && string.IsNullOrEmpty(textoActual))
+            {
+                MessageBox.Show("Escriba o seleccione una prestación antes de pulsar '+ Sumar'.",
+                    "Sumar prestación", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            decimal montoActual = Helpers.DecimalExtensions.ParseMonto(campoMonto.Text);
+            string descActual = campoDescripcion.Text ?? string.Empty;
+
+            // Si el monto actual coincide exactamente con el arancel de la primera prestación recién sugerida
+            // y la descripción aún no incluye su línea detallada, evitamos duplicar el monto de la primera.
+            if (prestacion != null &&
+                montoActual == prestacion.ArancelVigente &&
+                !descActual.Contains(prestacion.Codigo, StringComparison.OrdinalIgnoreCase))
+            {
+                montoActual = 0m;
+            }
+
+            var (nuevoMonto, nuevaDesc, _) = UiHelpers.AcumularPrestacionEnPresupuesto(
+                montoActual, descActual, textoActual, prestacion, textoActual);
+
+            campoMonto.Text = Helpers.DecimalExtensions.FormatMonto(nuevoMonto);
+            campoDescripcion.Text = nuevaDesc;
         }
 
         public CreatePresupuestoUnificadoDto LeerDatosAlta()
@@ -538,13 +749,31 @@ namespace BudgetManager
 
                 if (lblEditId != null) lblEditId.Text = $"ID Presupuesto: {_currentEditBudgetId}";
                 if (lblEditCliente != null) lblEditCliente.Text = $"Cliente: {cliente?.Nombre ?? ""}";
+                if (txtEditNombre != null) txtEditNombre.Text = cliente?.Nombre ?? "";
+                if (txtEditContacto != null) txtEditContacto.Text = cliente?.Contacto ?? "";
                 if (txtEditDni != null) txtEditDni.Text = cliente?.Dni ?? "";
+                _originalEditNombre = cliente?.Nombre ?? "";
+                _originalEditContacto = cliente?.Contacto ?? "";
                 _originalEditDni = cliente?.Dni ?? "";
                 if (lblEditDniWarning != null) lblEditDniWarning.Visibility = Visibility.Collapsed;
 
                 if (txtEditTratamiento != null) txtEditTratamiento.Text = p.Tratamiento ?? "";
                 if (txtEditDoctor != null) txtEditDoctor.Text = p.Doctor ?? "";
                 if (txtEditValidezDias != null) txtEditValidezDias.Text = p.ValidezDias.ToString();
+
+                if (brdEditVencido != null && lblEditVencido != null)
+                {
+                    if (p.EstaVencido)
+                    {
+                        var fechaVenc = p.FechaCreacion.Date.AddDays(p.ValidezDias);
+                        lblEditVencido.Text = $"⚠ Presupuesto vencido el {fechaVenc:dd/MM/yyyy} ({p.ValidezDias} días desde {p.FechaCreacion:dd/MM/yyyy}).";
+                        brdEditVencido.Visibility = Visibility.Visible;
+                    }
+                    else
+                    {
+                        brdEditVencido.Visibility = Visibility.Collapsed;
+                    }
+                }
 
                 if (cmbEditEstado != null && cmbEditEstado.Items != null)
                 {
@@ -662,6 +891,12 @@ namespace BudgetManager
             if (txtEditNuevaAnotacion != null) txtEditNuevaAnotacion.Clear();
         }
 
+        public void RecargarPagos(IEnumerable<PagoDto> pagos)
+        {
+            if (dgvEditPagos == null) return;
+            dgvEditPagos.ItemsSource = pagos?.ToList() ?? new List<PagoDto>();
+        }
+
         public void SetDniWarningVisible(bool visible)
         {
             if (lblEditDniWarning != null)
@@ -672,10 +907,14 @@ namespace BudgetManager
         {
             _currentEditBudgetId = -1;
             _currentEditClienteId = -1;
+            _originalEditNombre = string.Empty;
+            _originalEditContacto = string.Empty;
             _originalEditDni = string.Empty;
 
             if (lblEditId != null) lblEditId.Text = "ID Presupuesto: -";
             if (lblEditCliente != null) lblEditCliente.Text = "Cliente: -";
+            if (txtEditNombre != null) txtEditNombre.Clear();
+            if (txtEditContacto != null) txtEditContacto.Clear();
             if (txtEditDni != null) txtEditDni.Clear();
             if (lblEditDniWarning != null) lblEditDniWarning.Visibility = Visibility.Collapsed;
 
@@ -683,6 +922,7 @@ namespace BudgetManager
             if (txtEditDoctor != null) txtEditDoctor.Clear();
             if (cmbEditEstado != null && cmbEditEstado.Items.Count > 0) cmbEditEstado.SelectedIndex = 0;
             if (txtEditValidezDias != null) txtEditValidezDias.Text = "15";
+            if (brdEditVencido != null) brdEditVencido.Visibility = Visibility.Collapsed;
 
             if (txtEditMonto != null) txtEditMonto.Text = "0,00";
             if (cmbEditMes != null && cmbEditMes.Items.Count > 0) cmbEditMes.SelectedIndex = DateTime.Now.Month - 1;
@@ -692,6 +932,8 @@ namespace BudgetManager
 
             if (lblEditSaldoPendiente != null) lblEditSaldoPendiente.Text = "Saldo Pendiente: $0,00";
             if (txtEditPagoMonto != null) txtEditPagoMonto.Text = "0,00";
+            if (cmbEditPagoModalidad != null && cmbEditPagoModalidad.Items.Count > 0) cmbEditPagoModalidad.SelectedIndex = 0;
+            if (dgvEditPagos != null) dgvEditPagos.ItemsSource = null;
             if (lstEditAnotaciones != null) lstEditAnotaciones.Items.Clear();
             if (txtEditNuevaAnotacion != null) txtEditNuevaAnotacion.Clear();
 
@@ -701,16 +943,21 @@ namespace BudgetManager
         public void LimpiarMontoPago()
         {
             if (txtEditPagoMonto != null) txtEditPagoMonto.Text = "0,00";
+            if (cmbEditPagoModalidad != null && cmbEditPagoModalidad.Items.Count > 0) cmbEditPagoModalidad.SelectedIndex = 0;
         }
 
         public UpdatePresupuestoDto LeerDatosEdicion()
         {
             if (_currentEditBudgetId <= 0) return null!;
 
+            string nuevoNombre = txtEditNombre?.Text?.Trim() ?? "";
+            string nuevoContacto = txtEditContacto?.Text?.Trim() ?? "";
             string nuevoDni = txtEditDni?.Text?.Trim() ?? "";
             string descripcion = txtEditDescripcion?.Text?.Trim() ?? "";
             decimal monto = Helpers.DecimalExtensions.ParseMonto(txtEditMonto?.Text);
             int mesAviso = (cmbEditMes?.SelectedIndex ?? 0) + 1;
+            bool nombreModificado = (nuevoNombre != _originalEditNombre);
+            bool contactoModificado = (nuevoContacto != _originalEditContacto);
             bool dniModificado = (nuevoDni != _originalEditDni);
             string tratamiento = txtEditTratamiento?.Text?.Trim() ?? "";
             string doctor = txtEditDoctor?.Text?.Trim() ?? "";
@@ -743,6 +990,8 @@ namespace BudgetManager
             {
                 Id = _currentEditBudgetId,
                 IdCliente = _currentEditClienteId,
+                NuevoNombre = nombreModificado ? nuevoNombre : null,
+                NuevoContacto = contactoModificado ? nuevoContacto : null,
                 NuevoDni = dniModificado ? nuevoDni : null,
                 Descripcion = descripcion,
                 MontoTotal = monto,
@@ -767,6 +1016,8 @@ namespace BudgetManager
                 return m;
             }
         }
+        public string EdicionModalidadPago =>
+            string.IsNullOrWhiteSpace(cmbEditPagoModalidad?.Text) ? "Efectivo" : cmbEditPagoModalidad.Text.Trim();
         public string EdicionNuevaAnotacion => txtEditNuevaAnotacion?.Text?.Trim() ?? "";
 
         public EditorPdfInput LeerDatosPdf()
@@ -858,7 +1109,7 @@ namespace BudgetManager
             }
             catch (Exception ex)
             {
-                try { System.IO.File.WriteAllText(AppPaths.RepErrorPath, ex.ToString()); } catch { }
+                GlobalExceptionHandler.GlobalExceptionHandler.RegistrarLogPublico(ex, "ReportesIngresos");
                 throw;
             }
         }

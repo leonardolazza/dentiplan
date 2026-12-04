@@ -22,6 +22,7 @@ namespace BudgetManager
         private readonly CultureInfo _culture = CultureInfo.GetCultureInfo("es-AR");
         // ID-019: datos del grafico cacheados tras la unica consulta; el resize solo redibuja.
         private List<IngresoMensualDto>? _datosGrafico;
+        private List<ReporteIngresoDto> _ingresosPeriodoActual = new();
 
         public ReportesIngresosWindow(IPagoController pagoController)
         {
@@ -80,12 +81,137 @@ namespace BudgetManager
             }
 
             var ingresos = result.Data.ToList();
+            _ingresosPeriodoActual = ingresos;
             if (dgvReporteIngresos != null)
                 dgvReporteIngresos.ItemsSource = ingresos;
 
-            decimal total = ingresos.Sum(i => i.MontoPagado);
+            var (efectivo, transferencia, tarjeta, total) = CalcularDesglosePorModalidad(ingresos);
+            if (lblSubtotalEfectivo != null)
+                lblSubtotalEfectivo.Text = $"Efectivo: {efectivo.ToString("C2", _culture)}";
+            if (lblSubtotalTransferencia != null)
+                lblSubtotalTransferencia.Text = $"Transferencia: {transferencia.ToString("C2", _culture)}";
+            if (lblSubtotalTarjeta != null)
+                lblSubtotalTarjeta.Text = $"Tarjeta: {tarjeta.ToString("C2", _culture)}";
             if (lblReporteTotal != null)
-                lblReporteTotal.Text = total.ToString("C2", CultureInfo.GetCultureInfo("es-AR"));
+                lblReporteTotal.Text = total.ToString("C2", _culture);
+        }
+
+        /// <summary>
+        /// Calcula los subtotales de ingresos por medio de pago (Efectivo, Transferencia, Tarjeta) y el total general.
+        /// </summary>
+        public static (decimal Efectivo, decimal Transferencia, decimal Tarjeta, decimal Total) CalcularDesglosePorModalidad(
+            IEnumerable<ReporteIngresoDto>? ingresos)
+        {
+            var lista = (ingresos ?? Array.Empty<ReporteIngresoDto>()).ToList();
+            decimal efectivo = lista
+                .Where(i => string.IsNullOrWhiteSpace(i.Modalidad) || i.Modalidad.Equals("Efectivo", StringComparison.OrdinalIgnoreCase))
+                .Sum(i => i.MontoPagado);
+            decimal transferencia = lista
+                .Where(i => string.Equals(i.Modalidad, "Transferencia", StringComparison.OrdinalIgnoreCase))
+                .Sum(i => i.MontoPagado);
+            decimal tarjeta = lista
+                .Where(i => string.Equals(i.Modalidad, "Tarjeta", StringComparison.OrdinalIgnoreCase))
+                .Sum(i => i.MontoPagado);
+            decimal total = lista.Sum(i => i.MontoPagado);
+            return (efectivo, transferencia, tarjeta, total);
+        }
+
+        /// <summary>
+        /// Construye el contenido CSV (con separador ';' estándar para Excel en español) del reporte de ingresos,
+        /// incluyendo las filas de detalle y el resumen de subtotales al final.
+        /// </summary>
+        public static string ConstruirCsvReporteIngresos(IEnumerable<ReporteIngresoDto>? ingresos, string periodo)
+        {
+            var culture = CultureInfo.GetCultureInfo("es-AR");
+            var lista = (ingresos ?? Array.Empty<ReporteIngresoDto>()).ToList();
+            var (efectivo, transferencia, tarjeta, total) = CalcularDesglosePorModalidad(lista);
+
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"Reporte de Ingresos - {EscaparCsv(periodo)}");
+            sb.AppendLine("Fecha;Paciente;Tratamiento;Medio de Pago;Monto");
+
+            foreach (var item in lista)
+            {
+                string fecha = item.FechaPago.ToString("dd/MM/yyyy");
+                string paciente = EscaparCsv(item.NombreCliente);
+                string trat = EscaparCsv(item.Tratamiento);
+                string medio = EscaparCsv(string.IsNullOrWhiteSpace(item.Modalidad) ? "Efectivo" : item.Modalidad);
+                string monto = item.MontoPagado.ToString("0.00", culture);
+                sb.AppendLine($"{fecha};{paciente};{trat};{medio};{monto}");
+            }
+
+            sb.AppendLine();
+            sb.AppendLine($";;;Subtotal Efectivo;{efectivo.ToString("0.00", culture)}");
+            sb.AppendLine($";;;Subtotal Transferencia;{transferencia.ToString("0.00", culture)}");
+            sb.AppendLine($";;;Subtotal Tarjeta;{tarjeta.ToString("0.00", culture)}");
+            sb.AppendLine($";;;TOTAL GENERAL;{total.ToString("0.00", culture)}");
+            return sb.ToString();
+        }
+
+        private static string EscaparCsv(string? valor)
+        {
+            if (string.IsNullOrEmpty(valor)) return string.Empty;
+            string limpio = valor.Replace("\r", " ").Replace("\n", " ").Trim();
+            if (limpio.Contains(';') || limpio.Contains('"'))
+                return $"\"{limpio.Replace("\"", "\"\"")}\"";
+            return limpio;
+        }
+
+        private (string mesNombre, int anio) ObtenerPeriodoSeleccionado()
+        {
+            string mesNombre = cmbReporteMes?.SelectedItem?.ToString() ?? _culture.DateTimeFormat.GetMonthName(DateTime.Now.Month);
+            int anio = int.TryParse(cmbReporteAnio?.SelectedItem?.ToString(), out int a) ? a : DateTime.Now.Year;
+            return (mesNombre, anio);
+        }
+
+        private void BtnExportarCsv_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var (mesNombre, anio) = ObtenerPeriodoSeleccionado();
+                var sfd = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"Reporte_Ingresos_{mesNombre}_{anio}.csv",
+                    Filter = "Planilla CSV compatible con Excel (*.csv)|*.csv",
+                    Title = "Exportar Reporte de Ingresos a CSV (Excel)"
+                };
+                if (sfd.ShowDialog() != true) return;
+
+                string csv = ConstruirCsvReporteIngresos(_ingresosPeriodoActual, $"{mesNombre} {anio}");
+                // UTF-8 con BOM para que Excel en Windows reconozca tildes y símbolos de inmediato
+                System.IO.File.WriteAllText(sfd.FileName, csv, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+                MessageBox.Show($"Reporte exportado con éxito en:\n{sfd.FileName}", "Exportar a Excel (CSV)", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"No se pudo exportar el archivo CSV: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnExportarPdf_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var (mesNombre, anio) = ObtenerPeriodoSeleccionado();
+                var sfd = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"Reporte_Ingresos_{mesNombre}_{anio}.pdf",
+                    Filter = "Documento PDF (*.pdf)|*.pdf",
+                    Title = "Exportar Reporte de Ingresos a PDF"
+                };
+                if (sfd.ShowDialog() != true) return;
+
+                PresupuestoPdfGenerator.GenerarPdfReporteIngresos(sfd.FileName, mesNombre, anio, _ingresosPeriodoActual);
+                if (System.IO.File.Exists(sfd.FileName) && new System.IO.FileInfo(sfd.FileName).Length > 0)
+                {
+                    var psi = new System.Diagnostics.ProcessStartInfo(sfd.FileName) { UseShellExecute = true };
+                    System.Diagnostics.Process.Start(psi);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"No se pudo exportar el reporte en PDF: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         /// <summary>
@@ -150,7 +276,7 @@ namespace BudgetManager
             graficoCanvas.Children.Add(new Line
             {
                 X1 = padL, Y1 = baseY, X2 = w - padR, Y2 = baseY,
-                Stroke = new SolidColorBrush(Color.FromRgb(71, 85, 105)), StrokeThickness = 1
+                Stroke = new SolidColorBrush(Color.FromRgb(203, 213, 225)), StrokeThickness = 1
             });
 
             for (int i = 0; i < 12; i++)
@@ -179,7 +305,7 @@ namespace BudgetManager
                 var tbMes = new TextBlock
                 {
                     Text = _culture.DateTimeFormat.GetAbbreviatedMonthName(m.mes),
-                    Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184)),
+                    Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105)),
                     FontSize = 11
                 };
                 tbMes.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -193,7 +319,7 @@ namespace BudgetManager
                     var tbVal = new TextBlock
                     {
                         Text = m.total.ToString("C0", _culture),
-                        Foreground = new SolidColorBrush(Colors.White),
+                        Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
                         FontSize = 11,
                         FontWeight = FontWeights.SemiBold
                     };

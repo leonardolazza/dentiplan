@@ -98,6 +98,7 @@ public static class Program
             // Cargar precios de aranceles editados (aranceles.json) antes de armar la UI,
             // para que el autocompletado y la sugerencia de monto usen los precios vigentes.
             CatalogoTratamientos.CargarOverrides();
+            ConsultorioConfigService.Cargar();
 
             // ID-006: crear las carpetas de trabajo (DB, logs, backups) antes de Migrate().
             // Si %LocalAppData%/DentiPlan no existe o no se puede crear, el mensaje al usuario
@@ -111,6 +112,11 @@ public static class Program
             using (var context = new BudgetDbContext())
             {
                 context.Database.Migrate();
+#if DEBUG
+                // Solo al depurar: si la BD no tiene ningún cliente, cargar datos ficticios
+                // para probar la app. En Release (instalador) este bloque no existe.
+                DatosDePrueba.CargarSiVacia(context, DateTime.Today);
+#endif
             }
         }
         catch (Exception ex)

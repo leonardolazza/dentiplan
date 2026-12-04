@@ -145,6 +145,49 @@ namespace BudgetManager.Tests
             (100m - totalPagado).Should().Be(-20m, "el saldo a favor es el excedente, no un '-X' implicito suelto");
         }
 
+        [Fact]
+        public async Task RegistrarPago_con_modalidad_y_AnularPago_desactiva_y_recalcula_total_pagado()
+        {
+            int presupuestoId = await SembrarPresupuestoAsync(1000m);
+            var svc = CrearServicio();
+            var repo = new PagoRepository();
+
+            await svc.RegistrarPagoAsync(new CreatePagoDto
+            {
+                IdPresupuesto = presupuestoId,
+                MontoPagado = 400m,
+                Modalidad = "Transferencia"
+            });
+            await svc.RegistrarPagoAsync(new CreatePagoDto
+            {
+                IdPresupuesto = presupuestoId,
+                MontoPagado = 250m,
+                Modalidad = "Tarjeta"
+            });
+
+            int pagoAnularId;
+            await using (var ctx = _db.CreateContext())
+            {
+                var pagos = (await repo.GetByPresupuestoIdAsync(presupuestoId, ctx)).ToList();
+                pagos.Should().HaveCount(2);
+                pagos.Should().Contain(p => p.MontoPagado == 400m && p.Modalidad == "Transferencia");
+                pagos.Should().Contain(p => p.MontoPagado == 250m && p.Modalidad == "Tarjeta");
+                pagoAnularId = pagos.First(p => p.MontoPagado == 250m).Id;
+            }
+
+            // Anular el pago de 250
+            bool anulado = await svc.AnularPagoAsync(pagoAnularId);
+            anulado.Should().BeTrue();
+
+            await using (var ctx = _db.CreateContext())
+            {
+                var activos = (await repo.GetByPresupuestoIdAsync(presupuestoId, ctx)).ToList();
+                activos.Should().ContainSingle(p => p.MontoPagado == 400m && p.Modalidad == "Transferencia");
+                decimal totalPagado = await repo.GetTotalPagadoByPresupuestoIdAsync(presupuestoId, ctx);
+                totalPagado.Should().Be(400m, "tras anular el pago de 250, el total pagado activo vuelve a 400");
+            }
+        }
+
         public void Dispose() => _db.Dispose();
     }
 }

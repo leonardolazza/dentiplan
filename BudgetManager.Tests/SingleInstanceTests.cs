@@ -25,7 +25,7 @@ namespace BudgetManager.Tests
             var m = typeof(Program)
                 .GetMethod("YaHayInstanciaActiva", BindingFlags.NonPublic | BindingFlags.Static)!;
             var args = new object?[] { null };   // corresponde al parametro 'out Mutex?'
-            var r = (bool)m.Invoke(null, args);
+            var r = (bool)m.Invoke(null, args)!;
             mutex = args[0] as Mutex;
             return r;
         }

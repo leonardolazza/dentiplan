@@ -74,5 +74,102 @@ namespace BudgetManager.Helpers
             if (cmb == null || cmb.Items == null) return;
             cmb.SelectedIndex = IndicePorTexto(cmb.Items, text);
         }
+
+        /// <summary>
+        /// Agrega una prestación del catálogo (o texto libre) a un presupuesto acumulando su
+        /// arancel vigente al monto actual y añadiendo una línea de detalle en la descripción.
+        /// Permite armar un presupuesto con múltiples prestaciones ("carrito" de tratamientos).
+        /// </summary>
+        public static (decimal NuevoMontoTotal, string NuevaDescripcion, string ResumenTratamiento) AcumularPrestacionEnPresupuesto(
+            decimal montoActual,
+            string? descripcionActual,
+            string? resumenTratamientoActual,
+            BudgetManager.Models.Catalogos.Tratamiento? prestacion,
+            string? textoLibre = null)
+        {
+            string descPrevia = descripcionActual?.Trim() ?? string.Empty;
+            string tratPrevio = resumenTratamientoActual?.Trim() ?? string.Empty;
+
+            if (prestacion != null)
+            {
+                decimal precio = prestacion.ArancelVigente;
+                decimal nuevoMonto = (montoActual > 0m ? montoActual : 0m) + precio;
+                string linea = $"• {prestacion.Codigo} - {prestacion.Descripcion} ({DecimalExtensions.FormatMonto(precio)})";
+                string nuevaDesc = string.IsNullOrEmpty(descPrevia)
+                    ? linea
+                    : $"{descPrevia}\n{linea}";
+
+                string nuevoTrat = string.IsNullOrEmpty(tratPrevio) || tratPrevio == prestacion.TextoBusqueda
+                    ? prestacion.TextoBusqueda
+                    : (tratPrevio.StartsWith("Plan integral", StringComparison.OrdinalIgnoreCase)
+                        ? tratPrevio
+                        : $"Plan integral ({tratPrevio} + otros)");
+
+                return (nuevoMonto, nuevaDesc, nuevoTrat);
+            }
+
+            string libre = textoLibre?.Trim() ?? string.Empty;
+            if (!string.IsNullOrEmpty(libre))
+            {
+                string linea = $"• {libre}";
+                string nuevaDesc = string.IsNullOrEmpty(descPrevia)
+                    ? linea
+                    : $"{descPrevia}\n{linea}";
+                string nuevoTrat = string.IsNullOrEmpty(tratPrevio) ? libre : tratPrevio;
+                return (montoActual, nuevaDesc, nuevoTrat);
+            }
+
+            return (montoActual, descPrevia, tratPrevio);
+        }
+
+        /// <summary>
+        /// Recalcula el monto de un presupuesto vencido usando los aranceles vigentes actuales del nomenclador.
+        /// Primero intenta detectar líneas de detalle con códigos (ej. "• 03.01 - ..."); si no hay,
+        /// interpreta el campo Tratamiento principal. Devuelve (exito, nuevoMonto, nuevaDescripcion).
+        /// </summary>
+        public static (bool Recalculado, decimal NuevoMonto, string NuevaDescripcion) RecalcularPresupuestoConArancelesVigentes(
+            string? tratamientoActual,
+            string? descripcionActual)
+        {
+            string desc = descripcionActual ?? string.Empty;
+            var lineas = desc.Replace("\r", "").Split('\n');
+            decimal sumaLineas = 0m;
+            int coincidencias = 0;
+            var nuevasLineas = new System.Collections.Generic.List<string>(lineas.Length);
+
+            foreach (var linea in lineas)
+            {
+                string trimmed = linea.Trim();
+                string sinVineta = trimmed.StartsWith("•") ? trimmed.TrimStart('•').Trim() : trimmed;
+                int guion = sinVineta.IndexOf(" - ", StringComparison.Ordinal);
+                if (guion > 0)
+                {
+                    string codigo = sinVineta[..guion].Trim();
+                    var trat = BudgetManager.Models.Catalogos.CatalogoTratamientos.PorCodigo(codigo);
+                    if (trat != null)
+                    {
+                        decimal precio = trat.ArancelVigente;
+                        sumaLineas += precio;
+                        coincidencias++;
+                        nuevasLineas.Add($"• {trat.Codigo} - {trat.Descripcion} ({DecimalExtensions.FormatMonto(precio)})");
+                        continue;
+                    }
+                }
+                nuevasLineas.Add(linea);
+            }
+
+            if (coincidencias > 0)
+            {
+                return (true, sumaLineas, string.Join("\n", nuevasLineas));
+            }
+
+            var unico = BudgetManager.Models.Catalogos.CatalogoTratamientos.Interpretar(tratamientoActual);
+            if (unico != null)
+            {
+                return (true, unico.ArancelVigente, desc);
+            }
+
+            return (false, 0m, desc);
+        }
     }
 }

@@ -150,6 +150,14 @@ namespace BudgetManager.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("id_presupuesto");
 
+                    b.Property<string>("Modalidad")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Efectivo")
+                        .HasColumnName("modalidad");
+
                     b.Property<decimal>("MontoPagado")
                         .HasColumnType("TEXT")
                         .HasColumnName("monto_pagado");
@@ -191,6 +199,10 @@ namespace BudgetManager.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT")
                         .HasColumnName("estado");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fecha_creacion");
 
                     b.Property<int>("IdCliente")
                         .HasColumnType("INTEGER")

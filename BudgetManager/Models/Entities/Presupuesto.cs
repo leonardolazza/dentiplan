@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace BudgetManager.Models.Entities
@@ -13,6 +14,7 @@ namespace BudgetManager.Models.Entities
         public string? Estado { get; set; }
         public string? Doctor { get; set; }
         public int? ValidezDias { get; set; } = 15;
+        public DateTime FechaCreacion { get; set; } = DateTime.Today;
         public bool Activo { get; set; } = true;
 
         public Cliente? Cliente { get; set; }

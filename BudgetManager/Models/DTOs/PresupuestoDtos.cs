@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace BudgetManager.Models.DTOs
 {
@@ -13,7 +15,18 @@ namespace BudgetManager.Models.DTOs
         public string? Estado { get; set; }
         public string? Doctor { get; set; }
         public int ValidezDias { get; set; } = 15;
+        public DateTime FechaCreacion { get; set; } = DateTime.Today;
         public bool Activo { get; set; } = true;
+
+        /// <summary>Indica si el presupuesto está en estado "Presupuestado" y ya venció su plazo de validez.</summary>
+        public bool EstaVencido => EvaluarVencimiento(Estado, FechaCreacion, ValidezDias, DateTime.Today);
+
+        public static bool EvaluarVencimiento(string? estado, DateTime fechaCreacion, int validezDias, DateTime hoy)
+        {
+            if (fechaCreacion == default || validezDias <= 0) return false;
+            if (!string.Equals(estado?.Trim(), "Presupuestado", StringComparison.OrdinalIgnoreCase)) return false;
+            return hoy.Date > fechaCreacion.Date.AddDays(validezDias);
+        }
     }
 
     public class PresupuestoDetalleDto
@@ -24,6 +37,9 @@ namespace BudgetManager.Models.DTOs
         public string Cliente { get; set; } = string.Empty;
         public string Contacto { get; set; } = string.Empty;
         public string Descripcion { get; set; } = string.Empty;
+        public string? Estado { get; set; }
+        public int ValidezDias { get; set; } = 15;
+        public DateTime FechaCreacion { get; set; } = DateTime.Today;
         public decimal MontoTotal { get; set; }
         public decimal TotalPagado { get; set; }
         public decimal SaldoRestante => MontoTotal - TotalPagado;
@@ -37,6 +53,24 @@ namespace BudgetManager.Models.DTOs
         /// listados/alertas que ya filtran con &gt; 0.01m (ID-025).
         /// </summary>
         public int MesAviso { get; set; }
+
+        /// <summary>Indica si el presupuesto está en estado "Presupuestado" y ya superó su fecha de validez.</summary>
+        public bool EstaVencido => PresupuestoDto.EvaluarVencimiento(Estado, FechaCreacion, ValidezDias, DateTime.Today);
+
+        /// <summary>Texto amigable del estado para el listado principal (marca "Vencido" si corresponde).</summary>
+        public string EstadoVisual => EstaVencido ? "⚠ Vencido" : (string.IsNullOrWhiteSpace(Estado) ? "Presupuestado" : Estado);
+    }
+
+    /// <summary>
+    /// KPIs resumidos para el dashboard superior de la pantalla principal.
+    /// </summary>
+    public class ResumenDashboardDto
+    {
+        public decimal CobradoMesActual { get; set; }
+        public decimal SaldoPendienteTotal { get; set; }
+        public int PresupuestosActivos { get; set; }
+        public int PresupuestosSaldados { get; set; }
+        public int PresupuestosVencidos { get; set; }
     }
 
     public class CreatePresupuestoDto
@@ -55,6 +89,8 @@ namespace BudgetManager.Models.DTOs
     {
         public int Id { get; set; }
         public int IdCliente { get; set; }
+        public string? NuevoNombre { get; set; }
+        public string? NuevoContacto { get; set; }
         public string? NuevoDni { get; set; }
         public string Descripcion { get; set; } = string.Empty;
         public decimal MontoTotal { get; set; }

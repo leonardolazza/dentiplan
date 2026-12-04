@@ -304,6 +304,54 @@ namespace BudgetManager.Tests
             File.Exists(tempPath).Should().BeTrue();
             File.Delete(tempPath);
         }
+
+        [Fact]
+        public async Task AnularPagoAsync_ConConfirmacion_LlamaControllerYRecarga()
+        {
+            var pgCtl = new StubPagoController();
+            var view = new StubEditorView
+            {
+                EdicionPresupuestoIdDevuelto = 3,
+                ConfirmarImpl = (_, _, _) => true
+            };
+            var coord = CrearCoordinator(pgCtl: pgCtl, view: view);
+
+            await coord.AnularPagoAsync(42);
+
+            pgCtl.AnularLlamado.Should().BeTrue();
+            pgCtl.UltimoPagoAnuladoId.Should().Be(42);
+            view.VecesRecargarPagos.Should().Be(1);
+            view.VecesMostrarInfo.Should().Be(1);
+        }
+
+        [Fact]
+        public async Task ExportarReciboPagoPdfAsync_GeneraYAbreArchivoRecibo()
+        {
+            string tempPath = Path.Combine(Path.GetTempPath(), $"recibo_test_{Guid.NewGuid():N}.pdf");
+            var view = new StubEditorView
+            {
+                EdicionPresupuestoIdDevuelto = 1,
+                EdicionClienteIdDevuelto = 1,
+                PdfInputForzado = new EditorPdfInput { Tratamiento = "Endodoncia", MontoTotal = 1000m },
+                SaveDialogImpl = _ => tempPath
+            };
+            var coord = CrearCoordinator(view: view);
+            var pago = new PagoDto
+            {
+                Id = 15,
+                IdPresupuesto = 1,
+                MontoPagado = 350m,
+                Modalidad = "Transferencia",
+                FechaPago = DateTime.Now
+            };
+
+            await coord.ExportarReciboPagoPdfAsync(pago);
+
+            view.VecesAbrirArchivo.Should().Be(1);
+            File.Exists(tempPath).Should().BeTrue();
+            new FileInfo(tempPath).Length.Should().BeGreaterThan(0);
+            File.Delete(tempPath);
+        }
     }
 
     /// <summary>Stub de IClienteController que simula fallo en la eliminacion en cascada.</summary>
@@ -312,6 +360,8 @@ namespace BudgetManager.Tests
         public bool EliminarLlamado = false;
         public Task<OperationResult<ClienteDto?>> GetByIdAsync(int id)
             => Task.FromResult(OperationResult<ClienteDto?>.Ok(new ClienteDto { Id = 1, Nombre = "X", Dni = "1" }));
+        public Task<OperationResult<ClienteDto?>> GetByDniAsync(string dni)
+            => Task.FromResult(OperationResult<ClienteDto?>.Fail("no encontrado"));
         public Task<OperationResult<bool>> EliminarClienteCascadaAsync(int idCliente)
         {
             EliminarLlamado = true;

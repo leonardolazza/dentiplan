@@ -23,12 +23,13 @@ namespace BudgetManager.Coordinadores
     {
         void MostrarListado(PagedResult<PresupuestoDetalleDto> paged);
         void MostrarAlertas(IEnumerable<GrupoDeudorMes> gruposDeudores, bool alertasDescartadas);
+        void MostrarResumenDashboard(ResumenDashboardDto resumen);
         void LimpiarAlta();
         void InicializarFechasAlta();
         void CargarMesesAlta();
         void ConectarAutocompletadoTratamientos();
-        void MostrarLogo();
         CreatePresupuestoUnificadoDto LeerDatosAlta();
+        void AutocompletarClienteExistente(ClienteDto? cliente);
     }
 
     /// <summary>
@@ -39,6 +40,7 @@ namespace BudgetManager.Coordinadores
         void CargarPresupuesto(PresupuestoDto presupuesto, ClienteDto? cliente, IEnumerable<CuotaDto> cuotas, decimal saldoRestante);
         void LimpiarCamposCuotas();
         void RecargarAnotaciones(IEnumerable<AnotacionDto> notas);
+        void RecargarPagos(IEnumerable<PagoDto> pagos);
         void SetDniWarningVisible(bool visible);
         void LimpiarEditor();
         void LimpiarMontoPago();
@@ -50,6 +52,7 @@ namespace BudgetManager.Coordinadores
         string EdicionDniOriginal { get; }
         string EdicionNuevoDni { get; }
         decimal EdicionMontoPago { get; }
+        string EdicionModalidadPago { get; }
         string EdicionNuevaAnotacion { get; }
 
         // Exportar PDF

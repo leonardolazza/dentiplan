@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using FluentAssertions;
@@ -107,6 +108,80 @@ namespace BudgetManager.Tests
             var act = async () => await servicio.GuardarUnificadoAsync(null!);
 
             await act.Should().ThrowAsync<ValidationException>();
+        }
+
+        [Fact]
+        public async Task ActualizarPresupuesto_actualiza_nombre_contacto_y_dni_del_cliente_en_la_misma_transaccion()
+        {
+            var servicio = CrearServicio();
+            int presupuestoId = await servicio.GuardarUnificadoAsync(DtoValido());
+
+            int clienteId;
+            await using (var ctx = _db.CreateContext())
+            {
+                clienteId = (await ctx.Presupuestos.SingleAsync(p => p.Id == presupuestoId)).IdCliente;
+            }
+
+            var updateDto = new UpdatePresupuestoDto
+            {
+                Id = presupuestoId,
+                IdCliente = clienteId,
+                NuevoNombre = "Ana Gómez de Pérez",
+                NuevoContacto = "1199998888",
+                NuevoDni = "30999888",
+                Descripcion = "Ortodoncia actualizada",
+                MontoTotal = 350000m,
+                MesAviso = 9,
+                Tratamiento = "Brackets cerámicos",
+                Estado = "Aceptado",
+                Doctor = "Dr. Pérez",
+                ValidezDias = 20,
+                Cuotas = new List<CreateCuotaDto>
+                {
+                    new() { Concepto = "Seña", Monto = 150000m, Modalidad = "Efectivo", FechaLimite = DateTime.Today }
+                }
+            };
+
+            bool ok = await servicio.ActualizarPresupuestoAsync(updateDto);
+
+            ok.Should().BeTrue();
+            await using (var ctx = _db.CreateContext())
+            {
+                var cliente = await ctx.Clientes.SingleAsync(c => c.Id == clienteId);
+                cliente.Nombre.Should().Be("Ana Gómez de Pérez");
+                cliente.Contacto.Should().Be("1199998888");
+                cliente.Dni.Should().Be("30999888");
+            }
+        }
+
+        [Fact]
+        public async Task GuardarUnificado_reutiliza_cliente_existente_cuando_el_dni_ya_esta_registrado_sin_duplicar_paciente()
+        {
+            var servicio = CrearServicio();
+
+            // 1) Primer presupuesto para Ana Gómez (DNI 30111222)
+            int presu1Id = await servicio.GuardarUnificadoAsync(DtoValido());
+
+            // 2) Segundo presupuesto para la misma paciente (mismo DNI, con nuevo teléfono)
+            var segundoDto = DtoValido();
+            segundoDto.Cliente.Contacto = "1177779999";
+            segundoDto.Presupuesto.Descripcion = "Implante molar";
+            segundoDto.Presupuesto.MontoTotal = 450000m;
+
+            int presu2Id = await servicio.GuardarUnificadoAsync(segundoDto);
+
+            presu2Id.Should().BeGreaterThan(presu1Id);
+
+            await using var ctx = _db.CreateContext();
+            // NO debe haber duplicado el cliente: sigue habiendo 1 solo cliente con los 2 presupuestos asociados
+            var clientes = await ctx.Clientes.ToListAsync();
+            clientes.Should().ContainSingle("un paciente con el mismo DNI debe reutilizarse, no duplicarse");
+            clientes[0].Contacto.Should().Be("1177779999", "si el contacto cambió en el nuevo presupuesto, se actualiza su ficha");
+
+            var presupuestos = await ctx.Presupuestos.ToListAsync();
+            presupuestos.Should().HaveCount(2);
+            presupuestos.All(p => p.IdCliente == clientes[0].Id).Should().BeTrue(
+                "ambos presupuestos deben pertenecer al mismo cliente para unificar su Historia Clínica");
         }
 
         public void Dispose() => _db.Dispose();

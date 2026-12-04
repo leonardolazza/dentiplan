@@ -14,6 +14,17 @@ namespace BudgetManager.Repositories.Implementations
         public async Task<Cliente?> GetByIdAsync(int id, BudgetDbContext? context = null)
             => await GetByIdInternalAsync(id, context, $"Error al consultar cliente por ID ({id}).");
 
+        public async Task<Cliente?> GetByDniAsync(string dni, BudgetDbContext? context = null)
+        {
+            if (string.IsNullOrWhiteSpace(dni)) return null;
+            string buscado = dni.Trim();
+            return await ExecuteAsync(async db =>
+                await db.Clientes
+                    .OrderByDescending(c => c.Id)
+                    .FirstOrDefaultAsync(c => c.Dni == buscado),
+                $"Error al consultar cliente por DNI ({buscado}).", context);
+        }
+
         public async Task<IEnumerable<Cliente>> GetAllActiveAsync(BudgetDbContext? context = null)
             => await GetAllInternalAsync(q => q.OrderBy(c => c.Nombre), context, "Error al consultar clientes activos.");
 

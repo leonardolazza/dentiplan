@@ -121,5 +121,46 @@ namespace BudgetManager.Controllers
                 return OperationResult<IEnumerable<PagoDto>>.Fail($"Error al obtener pagos del cliente: {ex.Message}");
             }
         }
+
+        public async Task<OperationResult<IEnumerable<PagoDto>>> GetByPresupuestoIdAsync(int presupuestoId)
+        {
+            try
+            {
+                if (presupuestoId <= 0)
+                    return OperationResult<IEnumerable<PagoDto>>.Fail("ID de presupuesto inválido.");
+
+                var pagos = await _pagoService.GetByPresupuestoIdAsync(presupuestoId);
+                return OperationResult<IEnumerable<PagoDto>>.Ok(pagos);
+            }
+            catch (AppException appEx)
+            {
+                return OperationResult<IEnumerable<PagoDto>>.Fail(appEx.Message);
+            }
+            catch (Exception ex)
+            {
+                return OperationResult<IEnumerable<PagoDto>>.Fail($"Error al obtener pagos del presupuesto: {ex.Message}");
+            }
+        }
+
+        public async Task<OperationResult<bool>> AnularPagoAsync(int idPago)
+        {
+            try
+            {
+                if (idPago <= 0)
+                    return OperationResult<bool>.Fail("ID de pago inválido.");
+
+                bool ok = await _pagoService.AnularPagoAsync(idPago);
+                if (ok) return OperationResult<bool>.Ok(true, "Pago anulado correctamente.");
+                return OperationResult<bool>.Fail("No se pudo anular el pago.");
+            }
+            catch (AppException appEx)
+            {
+                return OperationResult<bool>.Fail(appEx.Message);
+            }
+            catch (Exception ex)
+            {
+                return OperationResult<bool>.Fail($"Error al anular pago: {ex.Message}");
+            }
+        }
     }
 }

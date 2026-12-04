@@ -25,6 +25,8 @@ namespace BudgetManager.Tests
 
             public Task<ClienteDto?> GetByIdAsync(int id) =>
                 Task.FromResult(Existe ? new ClienteDto { Id = id, Nombre = "Ana" } : null);
+            public Task<ClienteDto?> GetByDniAsync(string dni) =>
+                Task.FromResult(Existe ? new ClienteDto { Id = 1, Nombre = "Ana", Dni = dni, Contacto = "11" } : null);
             public Task<IEnumerable<ClienteDto>> GetAllActiveAsync() =>
                 Task.FromResult<IEnumerable<ClienteDto>>(Listado);
             public Task<int> GuardarClienteAsync(CreateClienteDto dto) => Task.FromResult(IdCreado);

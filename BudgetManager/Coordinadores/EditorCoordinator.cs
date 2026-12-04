@@ -64,8 +64,18 @@ namespace BudgetManager.Coordinadores
                 : 0;
 
             _view.CargarPresupuesto(p, cliente, cuotas, saldo);
+            await RecargarPagosAsync();
             await RecargarAnotacionesAsync();
             _view.MostrarTab(1);
+        }
+
+        public async Task RecargarPagosAsync()
+        {
+            if (_view.EdicionPresupuestoId <= 0) return;
+
+            var res = await _pagoController.GetByPresupuestoIdAsync(_view.EdicionPresupuestoId);
+            if (res != null && res.Success && res.Data != null)
+                _view.RecargarPagos(res.Data);
         }
 
         public async Task RecargarAnotacionesAsync()
@@ -149,7 +159,8 @@ namespace BudgetManager.Coordinadores
             var dto = new CreatePagoDto
             {
                 IdPresupuesto = _view.EdicionPresupuestoId,
-                MontoPagado = _view.EdicionMontoPago
+                MontoPagado = _view.EdicionMontoPago,
+                Modalidad = string.IsNullOrWhiteSpace(_view.EdicionModalidadPago) ? "Efectivo" : _view.EdicionModalidadPago
             };
 
             var res = await _pagoController.RegistrarPagoAsync(dto);
@@ -166,6 +177,62 @@ namespace BudgetManager.Coordinadores
             await _presupuestoCoordinator.RefrescarTodoAsync();
             await CargarPresupuestoAsync(_view.EdicionPresupuestoId);
             _view.MostrarInfo(res.Message, "Éxito");
+        }
+
+        public async Task AnularPagoAsync(int idPago)
+        {
+            if (idPago <= 0 || _view.EdicionPresupuestoId <= 0) return;
+
+            bool confirma = _view.Confirmar(
+                $"¿Está seguro de que desea anular el pago #{idPago}?\n\nEl saldo pendiente del presupuesto se recalculará automáticamente.",
+                "Confirmar Anulación de Pago", true);
+            if (!confirma) return;
+
+            var res = await _pagoController.AnularPagoAsync(idPago);
+            if (res == null || !res.Success)
+            {
+                _view.MostrarError(res?.Message ?? "Error al anular el pago.", "Error");
+                return;
+            }
+
+            await _presupuestoCoordinator.RefrescarTodoAsync();
+            await CargarPresupuestoAsync(_view.EdicionPresupuestoId);
+            _view.MostrarInfo(res.Message, "Pago Anulado");
+        }
+
+        public async Task ExportarReciboPagoPdfAsync(PagoDto? pago)
+        {
+            if (pago == null || _view.EdicionPresupuestoId <= 0 || _view.EdicionClienteId <= 0)
+            {
+                _view.MostrarAdvertencia("Seleccione un pago válido para emitir su comprobante.", "Advertencia");
+                return;
+            }
+
+            try
+            {
+                var cliRes = await _clienteController.GetByIdAsync(_view.EdicionClienteId);
+                var saldoRes = await _presupuestoController.ObtenerSaldoRestanteAsync(_view.EdicionPresupuestoId);
+                decimal saldoPendiente = (saldoRes != null && saldoRes.Success && saldoRes.Data != null)
+                    ? saldoRes.Data.SaldoPendiente
+                    : 0m;
+
+                var input = _view.LeerDatosPdf();
+                string nombreCliente = cliRes?.Data?.Nombre ?? "(sin nombre)";
+                string contactoCliente = cliRes?.Data?.Contacto ?? string.Empty;
+
+                string? path = _view.MostrarSaveFileDialog($"Recibo_Pago_{pago.Id}_{nombreCliente.Replace(" ", "_")}.pdf");
+                if (string.IsNullOrEmpty(path)) return;
+
+                PresupuestoPdfGenerator.GenerarPdfReciboPago(
+                    path, nombreCliente, contactoCliente, _view.EdicionPresupuestoId,
+                    input.Tratamiento, pago, saldoPendiente);
+
+                _view.AbrirArchivo(path);
+            }
+            catch (Exception ex)
+            {
+                _view.MostrarError($"Error al generar el recibo de pago en PDF: {ex.Message}", "Error de Exportación");
+            }
         }
 
         public async Task AgregarAnotacionAsync()

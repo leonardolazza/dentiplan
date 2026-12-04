@@ -18,5 +18,24 @@ namespace BudgetManager.Services.Interfaces
         /// Expuesto para testear el armado de la ruta sin copiar el archivo.
         /// </summary>
         string BuildBackupTarget();
+
+        /// <summary>
+        /// Exporta un backup completo (con checkpoint WAL) a una ruta elegida por el usuario
+        /// (p.ej. pendrive, carpeta sincronizada de Drive/OneDrive).
+        /// </summary>
+        Task<OperationResult<bool>> ExportarBackupAAsync(string rutaDestino);
+
+        /// <summary>
+        /// Restaura la base de datos desde un archivo .db de backup elegido por el usuario.
+        /// Valida primero que el archivo exista, sea una base SQLite íntegra (PRAGMA integrity_check)
+        /// y contenga las tablas del dominio; luego genera un backup preventivo de la base actual y
+        /// la reemplaza de forma atómica.
+        /// </summary>
+        Task<OperationResult<bool>> RestaurarBackupDesdeAsync(string rutaOrigen);
+
+        /// <summary>
+        /// Verifica si un archivo .db es una base de datos SQLite válida e íntegra de DentiPlan.
+        /// </summary>
+        bool ValidarArchivoBackup(string rutaArchivo, out string motivoError);
     }
 }

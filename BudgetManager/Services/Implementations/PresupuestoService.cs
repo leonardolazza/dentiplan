@@ -89,18 +89,47 @@ namespace BudgetManager.Services.Implementations
             await uow.BeginTransactionAsync();
             try
             {
-                // 1. Insertar Cliente
-                var cliente = new Cliente
+                // 1. Reutilizar Cliente existente por DNI (si ya está activo) o insertar uno nuevo
+                int clienteId;
+                string dniTrim = dto.Cliente.Dni?.Trim() ?? string.Empty;
+                Cliente? clienteExistente = !string.IsNullOrEmpty(dniTrim)
+                    ? await _clienteRepository.GetByDniAsync(dniTrim, uow.Context)
+                    : null;
+
+                if (clienteExistente != null)
                 {
-                    Nombre = dto.Cliente.Nombre,
-                    Contacto = dto.Cliente.Contacto,
-                    Dni = dto.Cliente.Dni,
-                    Activo = true
-                };
-                int clienteId = await _clienteRepository.InsertAsync(cliente, uow.Context);
-                if (clienteId <= 0)
+                    clienteId = clienteExistente.Id;
+
+                    bool cambiado = false;
+                    if (!string.IsNullOrWhiteSpace(dto.Cliente.Nombre) && clienteExistente.Nombre != dto.Cliente.Nombre)
+                    {
+                        clienteExistente.Nombre = dto.Cliente.Nombre;
+                        cambiado = true;
+                    }
+                    if (!string.IsNullOrWhiteSpace(dto.Cliente.Contacto) && clienteExistente.Contacto != dto.Cliente.Contacto)
+                    {
+                        clienteExistente.Contacto = dto.Cliente.Contacto;
+                        cambiado = true;
+                    }
+                    if (cambiado)
+                    {
+                        await _clienteRepository.UpdateAsync(clienteExistente, uow.Context);
+                    }
+                }
+                else
                 {
-                    throw new BusinessException("No se pudo obtener el ID del cliente registrado.");
+                    var cliente = new Cliente
+                    {
+                        Nombre = dto.Cliente.Nombre,
+                        Contacto = dto.Cliente.Contacto,
+                        Dni = string.IsNullOrEmpty(dniTrim) ? dto.Cliente.Dni : dniTrim,
+                        Activo = true
+                    };
+                    clienteId = await _clienteRepository.InsertAsync(cliente, uow.Context);
+                    if (clienteId <= 0)
+                    {
+                        throw new BusinessException("No se pudo obtener el ID del cliente registrado.");
+                    }
                 }
 
                 // 2. Insertar Presupuesto
@@ -114,6 +143,7 @@ namespace BudgetManager.Services.Implementations
                     Estado = dto.Presupuesto.Estado,
                     Doctor = dto.Presupuesto.Doctor,
                     ValidezDias = dto.Presupuesto.ValidezDias,
+                    FechaCreacion = DateTime.Today,
                     Activo = true
                 };
                 int presupuestoId = await _presupuestoRepository.InsertAsync(presupuesto, uow.Context);
@@ -164,14 +194,37 @@ namespace BudgetManager.Services.Implementations
             await uow.BeginTransactionAsync();
             try
             {
-                // 1. Modificar DNI del cliente si se proporcionó
-                if (!string.IsNullOrWhiteSpace(dto.NuevoDni) && dto.IdCliente > 0)
+                // 1. Modificar datos del cliente (Nombre, Contacto, DNI) si se proporcionaron
+                bool actualizarCliente =
+                    !string.IsNullOrWhiteSpace(dto.NuevoNombre) ||
+                    !string.IsNullOrWhiteSpace(dto.NuevoContacto) ||
+                    !string.IsNullOrWhiteSpace(dto.NuevoDni);
+
+                if (actualizarCliente && dto.IdCliente > 0)
                 {
                     var cliente = await _clienteRepository.GetByIdAsync(dto.IdCliente, uow.Context);
-                    if (cliente != null && cliente.Dni != dto.NuevoDni)
+                    if (cliente != null)
                     {
-                        cliente.Dni = dto.NuevoDni;
-                        await _clienteRepository.UpdateAsync(cliente, uow.Context);
+                        bool cambiado = false;
+                        if (!string.IsNullOrWhiteSpace(dto.NuevoNombre) && cliente.Nombre != dto.NuevoNombre)
+                        {
+                            cliente.Nombre = dto.NuevoNombre;
+                            cambiado = true;
+                        }
+                        if (!string.IsNullOrWhiteSpace(dto.NuevoContacto) && cliente.Contacto != dto.NuevoContacto)
+                        {
+                            cliente.Contacto = dto.NuevoContacto;
+                            cambiado = true;
+                        }
+                        if (!string.IsNullOrWhiteSpace(dto.NuevoDni) && cliente.Dni != dto.NuevoDni)
+                        {
+                            cliente.Dni = dto.NuevoDni;
+                            cambiado = true;
+                        }
+                        if (cambiado)
+                        {
+                            await _clienteRepository.UpdateAsync(cliente, uow.Context);
+                        }
                     }
                 }
 
