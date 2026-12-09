@@ -34,7 +34,9 @@ namespace BudgetManager.Services.Implementations
                 IdCliente = n.IdCliente,
                 Texto = n.Texto,
                 FechaRegistro = n.FechaRegistro,
-                Activo = n.Activo
+                Activo = n.Activo,
+                Tipo = TiposAnotacion.Normalizar(n.Tipo),
+                FechaModificacion = n.FechaModificacion
             });
         }
 
@@ -52,10 +54,38 @@ namespace BudgetManager.Services.Implementations
                 IdCliente = dto.IdCliente,
                 Texto = dto.Texto,
                 FechaRegistro = dto.FechaRegistro,
-                Activo = true
+                Activo = true,
+                Tipo = TiposAnotacion.Normalizar(dto.Tipo)
             };
 
             return await _anotacionRepository.InsertAsync(anotacion);
+        }
+
+        public async Task EditarAnotacionAsync(UpdateAnotacionDto dto)
+        {
+            if (dto == null)
+                throw new ValidationException("Los datos de la anotación no pueden ser nulos.");
+
+            int filas = await _anotacionRepository.UpdateAsync(new Anotacion
+            {
+                Id = dto.Id,
+                Texto = dto.Texto,
+                Tipo = TiposAnotacion.Normalizar(dto.Tipo),
+                FechaModificacion = DateTime.Now
+            });
+
+            if (filas == 0)
+                throw new NotFoundException($"La anotación ID {dto.Id} no existe o fue borrada.");
+        }
+
+        public async Task EliminarAnotacionAsync(int id)
+        {
+            if (id <= 0)
+                throw new ValidationException("ID de anotación inválido.");
+
+            int filas = await _anotacionRepository.SoftDeleteAsync(id);
+            if (filas == 0)
+                throw new NotFoundException($"La anotación ID {id} no existe o ya fue borrada.");
         }
     }
 }

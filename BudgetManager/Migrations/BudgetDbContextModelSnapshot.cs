@@ -30,6 +30,14 @@ namespace BudgetManager.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("activo");
 
+                    b.Property<bool>("EsAlerta")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("es_alerta");
+
+                    b.Property<DateTime?>("FechaModificacion")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fecha_modificacion");
+
                     b.Property<DateTime>("FechaRegistro")
                         .HasColumnType("TEXT")
                         .HasColumnName("fecha_registro");
@@ -42,6 +50,12 @@ namespace BudgetManager.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("anotacion");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tipo");
 
                     b.HasKey("Id");
 

@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using BudgetManager.Models.Data;
 using BudgetManager.Models.DTOs;
@@ -25,9 +27,29 @@ namespace BudgetManager.Services.Implementations
         /// </summary>
         public const int MaxBackupsPorDefecto = 20;
 
+        /// <summary>
+        /// Días hacia atrás en los que, además de las copias más recientes, se conserva una copia
+        /// por día (la última de ese día). Con backups cada pocas horas, las 20 más recientes
+        /// cubren solo 3 o 4 días; esto garantiza poder volver a cualquier día del último mes.
+        /// </summary>
+        public const int DiasHistoricoPorDefecto = 30;
+
+        /// <summary>
+        /// Cada cuánto se hace el backup automático mientras la app está abierta. Si pasó este
+        /// tiempo desde el último backup (de cualquier tipo), se genera uno nuevo.
+        /// </summary>
+        public static readonly TimeSpan IntervaloAutomatico = TimeSpan.FromHours(4);
+
         private readonly string _dbSourcePath;
         private readonly string _backupsDir;
         private readonly int _maxBackups;
+        private readonly int _diasHistorico;
+
+        /// <summary>
+        /// Evita dos backups a la vez (por ejemplo, el automático justo cuando el usuario cierra
+        /// la app o pide uno manual): ambos escribirían el mismo archivo del mismo minuto.
+        /// </summary>
+        private readonly SemaphoreSlim _unBackupALaVez = new(1, 1);
 
         /// <summary>
         /// Constructor por defecto: usa la base de datos real de la app (AppPaths.DatabasePath)
@@ -37,11 +59,56 @@ namespace BudgetManager.Services.Implementations
         /// Copias .db a conservar; las mas antiguas se purgan tras cada backup. Un valor &lt;= 0
         /// desactiva la purga (conserva todo).
         /// </param>
-        public BackupService(string? dbSourcePath = null, string? backupsDir = null, int maxBackups = MaxBackupsPorDefecto)
+        /// <param name="diasHistorico">
+        /// Días con una copia diaria garantizada además de las <paramref name="maxBackups"/> más
+        /// recientes. 0 (por defecto) mantiene solo la regla de las N más recientes.
+        /// </param>
+        public BackupService(string? dbSourcePath = null, string? backupsDir = null, int maxBackups = MaxBackupsPorDefecto, int diasHistorico = 0)
         {
             _dbSourcePath = dbSourcePath ?? AppPaths.DatabasePath;
             _backupsDir = backupsDir ?? AppPaths.BackupsDir;
             _maxBackups = maxBackups;
+            _diasHistorico = diasHistorico;
+        }
+
+        /// <summary>
+        /// Fecha del backup más reciente de la carpeta (manual, automático o al cerrar), o null
+        /// si todavía no hay ninguno.
+        /// </summary>
+        public DateTime? ObtenerFechaUltimoBackup()
+        {
+            try
+            {
+                if (!Directory.Exists(_backupsDir)) return null;
+                var ultimo = new DirectoryInfo(_backupsDir)
+                    .GetFiles("BudgetManager_*.db")
+                    .OrderByDescending(f => f.LastWriteTime)
+                    .FirstOrDefault();
+                return ultimo?.LastWriteTime;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Regla del backup automático: hace falta si nunca hubo uno o si el último tiene más
+        /// de <paramref name="intervalo"/>. Pura, para testearla sin archivos.
+        /// </summary>
+        public static bool CorrespondeBackupAutomatico(DateTime? ultimoBackup, DateTime ahora, TimeSpan intervalo)
+            => ultimoBackup == null || ahora - ultimoBackup.Value >= intervalo;
+
+        /// <summary>
+        /// Genera un backup solo si corresponde según <see cref="CorrespondeBackupAutomatico"/>.
+        /// Devuelve Ok(true) si lo generó, Ok(false) si no hacía falta, o Fail si falló.
+        /// </summary>
+        public async Task<OperationResult<bool>> BackupAutomaticoSiCorrespondeAsync(TimeSpan intervalo)
+        {
+            if (!CorrespondeBackupAutomatico(ObtenerFechaUltimoBackup(), DateTime.Now, intervalo))
+                return OperationResult<bool>.Ok(false, "El último backup es reciente; no hace falta otro.");
+
+            return await BackupNowAsync();
         }
 
         /// <summary>
@@ -55,6 +122,7 @@ namespace BudgetManager.Services.Implementations
 
         public async Task<OperationResult<bool>> BackupNowAsync()
         {
+            await _unBackupALaVez.WaitAsync();
             try
             {
                 if (!File.Exists(_dbSourcePath))
@@ -84,6 +152,10 @@ namespace BudgetManager.Services.Implementations
             catch (Exception ex)
             {
                 return OperationResult<bool>.Fail($"Error al generar el backup: {ex.Message}");
+            }
+            finally
+            {
+                _unBackupALaVez.Release();
             }
         }
 
@@ -296,11 +368,11 @@ namespace BudgetManager.Services.Implementations
 
             try
             {
-                var copias = new DirectoryInfo(_backupsDir)
-                    .GetFiles("BudgetManager_*.db")
-                    .OrderByDescending(f => f.LastWriteTimeUtc)
-                    .Skip(_maxBackups)
-                    .ToList();
+                var archivos = new DirectoryInfo(_backupsDir).GetFiles("BudgetManager_*.db");
+                var aBorrar = SeleccionarBackupsAPurgar(
+                    archivos.Select(f => (f.FullName, f.LastWriteTime)),
+                    _maxBackups, _diasHistorico, DateTime.Now);
+                var copias = archivos.Where(f => aBorrar.Contains(f.FullName)).ToList();
 
                 foreach (var copia in copias)
                 {
@@ -321,6 +393,27 @@ namespace BudgetManager.Services.Implementations
             {
                 // Carpeta inaccesible: el backup ya quedo hecho, no se degrada por la limpieza.
             }
+        }
+
+        /// <summary>
+        /// Decide qué copias borrar. Se conservan: las <paramref name="maxBackups"/> más recientes
+        /// y, si <paramref name="diasHistorico"/> &gt; 0, la última copia de cada día de los últimos
+        /// <paramref name="diasHistorico"/> días. Todo lo demás se purga. Pura, para testearla.
+        /// </summary>
+        public static HashSet<string> SeleccionarBackupsAPurgar(
+            IEnumerable<(string ruta, DateTime fecha)> copias, int maxBackups, int diasHistorico, DateTime ahora)
+        {
+            var ordenadas = copias.OrderByDescending(c => c.fecha).ToList();
+            var conservar = new HashSet<string>(ordenadas.Take(maxBackups).Select(c => c.ruta));
+
+            if (diasHistorico > 0)
+            {
+                var desde = ahora.Date.AddDays(-(diasHistorico - 1));
+                foreach (var delDia in ordenadas.Where(c => c.fecha >= desde).GroupBy(c => c.fecha.Date))
+                    conservar.Add(delDia.First().ruta); // ya están ordenadas: First() es la última del día
+            }
+
+            return new HashSet<string>(ordenadas.Select(c => c.ruta).Where(r => !conservar.Contains(r)));
         }
 
         /// <summary>

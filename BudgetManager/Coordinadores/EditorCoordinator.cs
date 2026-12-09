@@ -59,8 +59,9 @@ namespace BudgetManager.Coordinadores
                 : new List<CuotaDto>();
 
             var saldoRes = await _presupuestoController.ObtenerSaldoRestanteAsync(id);
+            // Positivo = lo que debe; negativo = saldo a favor (pagó de más). La vista decide el texto.
             decimal saldo = (saldoRes != null && saldoRes.Success && saldoRes.Data != null)
-                ? saldoRes.Data.SaldoPendiente
+                ? saldoRes.Data.SaldoPendiente - saldoRes.Data.SaldoAFavor
                 : 0;
 
             _view.CargarPresupuesto(p, cliente, cuotas, saldo);
@@ -163,6 +164,19 @@ namespace BudgetManager.Coordinadores
                 Modalidad = string.IsNullOrWhiteSpace(_view.EdicionModalidadPago) ? "Efectivo" : _view.EdicionModalidadPago
             };
 
+            // ID-012 permite pagar de más (queda saldo a favor), pero nunca sin que el usuario lo
+            // confirme: un cero de más al tipear no puede pasar inadvertido.
+            if (dto.MontoPagado > 0)
+            {
+                var saldoRes = await _presupuestoController.ObtenerSaldoRestanteAsync(dto.IdPresupuesto);
+                if (saldoRes != null && saldoRes.Success && saldoRes.Data != null)
+                {
+                    string? aviso = ArmarAvisoPagoMayorAlSaldo(dto.MontoPagado, saldoRes.Data.SaldoPendiente);
+                    if (aviso != null && !_view.Confirmar(aviso, "Pago mayor al saldo", true))
+                        return;
+                }
+            }
+
             var res = await _pagoController.RegistrarPagoAsync(dto);
             if (res == null || !res.Success)
             {
@@ -177,6 +191,20 @@ namespace BudgetManager.Coordinadores
             await _presupuestoCoordinator.RefrescarTodoAsync();
             await CargarPresupuestoAsync(_view.EdicionPresupuestoId);
             _view.MostrarInfo(res.Message, "Éxito");
+        }
+
+        /// <summary>
+        /// Devuelve el texto de confirmación si el pago supera lo que se debe, o null si no hace
+        /// falta confirmar. Público y estático para poder testearlo sin vista.
+        /// </summary>
+        public static string? ArmarAvisoPagoMayorAlSaldo(decimal montoPago, decimal saldoPendiente)
+        {
+            if (montoPago <= saldoPendiente) return null;
+            decimal excedente = montoPago - saldoPendiente;
+            string F(decimal v) => "$ " + Helpers.DecimalExtensions.FormatMonto(v);
+            return $"El pago de {F(montoPago)} supera el saldo pendiente de {F(saldoPendiente)}.\n\n" +
+                   $"La diferencia de {F(excedente)} quedará como saldo a favor del paciente.\n\n" +
+                   "¿Registrar el pago igual?";
         }
 
         public async Task AnularPagoAsync(int idPago)
@@ -212,11 +240,15 @@ namespace BudgetManager.Coordinadores
             {
                 var cliRes = await _clienteController.GetByIdAsync(_view.EdicionClienteId);
                 var saldoRes = await _presupuestoController.ObtenerSaldoRestanteAsync(_view.EdicionPresupuestoId);
-                decimal saldoPendiente = (saldoRes != null && saldoRes.Success && saldoRes.Data != null)
-                    ? saldoRes.Data.SaldoPendiente
-                    : 0m;
+                bool haySaldo = saldoRes != null && saldoRes.Success && saldoRes.Data != null;
+                decimal saldoPendiente = haySaldo ? saldoRes!.Data!.SaldoPendiente : 0m;
+                decimal saldoAFavor = haySaldo ? saldoRes!.Data!.SaldoAFavor : 0m;
 
                 var input = _view.LeerDatosPdf();
+                // Lo abonado a la fecha sale del total y el saldo (incluye este pago).
+                decimal? totalAbonado = haySaldo && input.MontoTotal > 0
+                    ? input.MontoTotal - saldoPendiente + saldoAFavor
+                    : null;
                 string nombreCliente = cliRes?.Data?.Nombre ?? "(sin nombre)";
                 string contactoCliente = cliRes?.Data?.Contacto ?? string.Empty;
 
@@ -225,7 +257,9 @@ namespace BudgetManager.Coordinadores
 
                 PresupuestoPdfGenerator.GenerarPdfReciboPago(
                     path, nombreCliente, contactoCliente, _view.EdicionPresupuestoId,
-                    input.Tratamiento, pago, saldoPendiente);
+                    input.Tratamiento, pago, saldoPendiente,
+                    cliRes?.Data?.Dni, input.Descripcion,
+                    input.MontoTotal > 0 ? input.MontoTotal : null, totalAbonado);
 
                 _view.AbrirArchivo(path);
             }
@@ -298,7 +332,8 @@ namespace BudgetManager.Coordinadores
                 PresupuestoPdfGenerator.GenerarPdf(
                     path, input.NombreCliente, input.ContactoCliente, input.Tratamiento,
                     input.Doctor, input.Estado, input.ValidezDias, input.Descripcion,
-                    input.MontoTotal, input.Cuotas);
+                    input.MontoTotal, input.Cuotas,
+                    cliRes.Data.Dni, _view.EdicionPresupuestoId, DateTime.Today);
 
                 _view.AbrirArchivo(path);
             }

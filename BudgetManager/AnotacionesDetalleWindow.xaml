@@ -4,18 +4,12 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         mc:Ignorable="d"
-        Title="Anotaciones del Cliente" Height="560" Width="700"
+        Title="Anotaciones del Cliente" Height="640" Width="820"
         Icon="pack://application:,,,/Recursos/LogoDentiPlan.ico"
         WindowStartupLocation="CenterOwner"
         Background="#f1f5f9" Foreground="#0f172a" FontFamily="Segoe UI">
 
     <Window.Resources>
-        <!-- Colores -->
-        <SolidColorBrush x:Key="TextSecondary" Color="#475569"/>
-        <SolidColorBrush x:Key="AccentTeal" Color="#0d9488"/>
-        <SolidColorBrush x:Key="AccentTealHover" Color="#14b8a6"/>
-        <SolidColorBrush x:Key="BorderBrushDefault" Color="#cbd5e1"/>
-
         <Style TargetType="TextBox">
             <Setter Property="Background" Value="#ffffff"/>
             <Setter Property="Foreground" Value="#0f172a"/>
@@ -112,10 +106,40 @@
         <Style TargetType="DataGridRow">
             <Setter Property="Foreground" Value="#0f172a"/>
             <Setter Property="Height" Value="Auto"/>
+        </Style>
+        <!-- La selección se pinta en la celda: si se pinta solo la fila, WPF la tapa con el
+             azul del sistema (y gris cuando la ventana pierde el foco). -->
+        <Style TargetType="DataGridCell">
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
                     <Setter Property="Background" Value="#0d9488"/>
+                    <Setter Property="BorderBrush" Value="#0d9488"/>
                     <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- Filas alternadas de la grilla de notas. -->
+        <Style x:Key="FilaAnotacion" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+            <Setter Property="Background" Value="#ffffff"/>
+            <Style.Triggers>
+                <Trigger Property="ItemsControl.AlternationIndex" Value="1">
+                    <Setter Property="Background" Value="#f8fafc"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="BtnFila" TargetType="Button" BasedOn="{StaticResource BtnSecondary}">
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+        </Style>
+        <Style x:Key="BtnFilaPeligro" TargetType="Button" BasedOn="{StaticResource BtnFila}">
+            <Setter Property="Background" Value="#dc2626"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#b91c1c"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -123,6 +147,7 @@
 
     <Grid Margin="16">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
@@ -138,7 +163,7 @@
         </Border>
 
         <!-- Historial de anotaciones -->
-        <GroupBox Grid.Row="1" Header="HISTORIAL DE NOTAS">
+        <GroupBox Grid.Row="2" Header="HISTORIAL DE NOTAS">
             <DataGrid x:Name="dgvAnotaciones"
                       AutoGenerateColumns="False"
                       IsReadOnly="True"
@@ -148,15 +173,16 @@
                       CanUserResizeRows="False"
                       CanUserReorderColumns="False"
                       Background="#ffffff"
-                      RowBackground="#ffffff"
-                      AlternatingRowBackground="#f8fafc"
+                      AlternationCount="2"
+                      RowStyle="{StaticResource FilaAnotacion}"
                       BorderThickness="0"
                       GridLinesVisibility="Horizontal"
                       HorizontalGridLinesBrush="#e2e8f0"
                       VerticalScrollBarVisibility="Auto">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Fecha" Binding="{Binding FechaRegistro, StringFormat={}{0:dd/MM/yyyy HH:mm}}" Width="140" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="Nota" Binding="{Binding Texto}" Width="*" IsReadOnly="True">
+                    <DataGridTextColumn Header="Fecha" Binding="{Binding FechaRegistro, StringFormat={}{0:dd/MM/yyyy HH:mm}}" Width="115" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="Tipo" Binding="{Binding TipoVisual}" Width="120" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="Nota" Binding="{Binding TextoVisual}" Width="*" IsReadOnly="True">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
                                 <Setter Property="TextWrapping" Value="Wrap"/>
@@ -164,29 +190,62 @@
                             </Style>
                         </DataGridTextColumn.ElementStyle>
                     </DataGridTextColumn>
+                    <DataGridTemplateColumn Header="Acciones" Width="140">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="2">
+                                    <Button Content="✏ Editar" Style="{StaticResource BtnFila}" Tag="{Binding}"
+                                            Click="BtnEditarNota_Click" AutomationProperties.Name="EditarNota"/>
+                                    <Button Content="🗑 Borrar" Style="{StaticResource BtnFilaPeligro}" Tag="{Binding}"
+                                            Click="BtnBorrarNota_Click" AutomationProperties.Name="BorrarNota"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                 </DataGrid.Columns>
             </DataGrid>
         </GroupBox>
 
-        <!-- Agregar nota desde la ventana -->
-        <GroupBox Grid.Row="2" Header="AGREGAR NOTA">
+        <!-- Agregar o editar nota -->
+        <GroupBox Grid.Row="3" x:Name="grpNota" Header="AGREGAR NOTA">
             <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="txtNuevaAnotacion" Grid.Column="0" Height="34" Margin="0,0,8,0" VerticalContentAlignment="Center" TextWrapping="Wrap"/>
-                <Button Grid.Column="1" x:Name="btnAgregarNota" Style="{StaticResource BtnTeal}" Height="34" Padding="16,8" Click="BtnAgregarNota_Click" AutomationProperties.Name="AgregarNota">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE70F;"/>
-                        <TextBlock Text="Agregar Nota" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
+
+                <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="Tipo:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="#475569"/>
+                    <ComboBox x:Name="cmbTipoNota" Width="160" Height="28" VerticalContentAlignment="Center" AutomationProperties.Name="TipoNota"/>
+                </StackPanel>
+
+                <!-- MaxLength se asigna en el code-behind desde CreateAnotacionDtoValidator.MaxLargoTexto. -->
+                <TextBox x:Name="txtNuevaAnotacion" Grid.Row="1" Grid.Column="0" MinHeight="34" MaxHeight="90" Margin="0,0,8,0"
+                         VerticalContentAlignment="Center" TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         AutomationProperties.Name="TextoNuevaNota"/>
+                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button x:Name="btnCancelarEdicionNota" Style="{StaticResource BtnSecondary}" Height="34" Padding="12,8" Margin="0,0,8,0"
+                            Visibility="Collapsed" Click="BtnCancelarEdicionNota_Click" AutomationProperties.Name="CancelarEdicionNota"
+                            Content="Cancelar"/>
+                    <Button x:Name="btnAgregarNota" Style="{StaticResource BtnTeal}" Height="34" Padding="16,8"
+                            IsDefault="True"
+                            Click="BtnAgregarNota_Click" AutomationProperties.Name="AgregarNota">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="glyphAgregarNota" Style="{StaticResource Mdl2Glyph}" Text="&#xE710;"/>
+                            <TextBlock x:Name="lblBtnAgregarNota" Text="Agregar Nota" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </Grid>
         </GroupBox>
 
-        <!-- Cerrar -->
-        <Button Grid.Row="3" x:Name="btnCerrar" Style="{StaticResource BtnSecondary}" Height="36" Padding="16,8" Margin="0,10,0,0" HorizontalAlignment="Right" Click="BtnCerrar_Click">
+        <!-- Cerrar (Esc: si se está editando una nota, primero cancela la edición) -->
+        <Button Grid.Row="4" x:Name="btnCerrar" Style="{StaticResource BtnSecondary}" Height="36" Padding="16,8" Margin="0,10,0,0" HorizontalAlignment="Right" IsCancel="True" Click="BtnCerrar_Click" AutomationProperties.Name="Cerrar">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE711;"/>
                 <TextBlock Text="Cerrar" VerticalAlignment="Center"/>

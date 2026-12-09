@@ -54,6 +54,21 @@ namespace BudgetManager.Models.DTOs
         /// </summary>
         public int MesAviso { get; set; }
 
+        /// <summary>
+        /// Plan de pagos (fecha y monto de cada cuota activa). Lo carga el listado general para
+        /// calcular pagos atrasados y vencimientos de la semana (ver <c>Services.PanelDelDia</c>).
+        /// </summary>
+        public List<CuotaResumenDto> Cuotas { get; set; } = new();
+
+        /// <summary>
+        /// Saldo listo para mostrar en el listado: "$ 1.234,00" si el cliente debe, o
+        /// "A favor $ 500,00" si pagó de más. Nunca muestra un "-X" (ID-012). Para ordenar
+        /// la columna se sigue usando <see cref="SaldoRestante"/> (numérico).
+        /// </summary>
+        public string SaldoRestanteTexto => SaldoRestante >= 0
+            ? "$ " + Helpers.DecimalExtensions.FormatMonto(SaldoRestante)
+            : "A favor $ " + Helpers.DecimalExtensions.FormatMonto(-SaldoRestante);
+
         /// <summary>Indica si el presupuesto está en estado "Presupuestado" y ya superó su fecha de validez.</summary>
         public bool EstaVencido => PresupuestoDto.EvaluarVencimiento(Estado, FechaCreacion, ValidezDias, DateTime.Today);
 
@@ -71,6 +86,27 @@ namespace BudgetManager.Models.DTOs
         public int PresupuestosActivos { get; set; }
         public int PresupuestosSaldados { get; set; }
         public int PresupuestosVencidos { get; set; }
+
+        /// <summary>Presupuestos con saldo pendiente (para la tarjeta "Saldo pendiente").</summary>
+        public int PresupuestosConSaldo { get; set; }
+
+        /// <summary>Cobrado el mes anterior y su nombre ("noviembre"), para la comparación.</summary>
+        public decimal CobradoMesAnterior { get; set; }
+        public string NombreMesAnterior { get; set; } = string.Empty;
+
+        /// <summary>Ingresos de los últimos 6 meses (el último es el mes actual), para la barrita.</summary>
+        public List<IngresoMensualDto> UltimosMeses { get; set; } = new();
+
+        /// <summary>Pacientes con pagos atrasados y cuánto suman.</summary>
+        public int PacientesAtrasados { get; set; }
+        public decimal MontoAtrasado { get; set; }
+
+        /// <summary>Cuotas vencidas sin pagar.</summary>
+        public int CuotasVencidas { get; set; }
+
+        /// <summary>Cuotas sin pagar que vencen en los próximos 7 días y cuánto suman.</summary>
+        public int CuotasSemana { get; set; }
+        public decimal MontoSemana { get; set; }
     }
 
     public class CreatePresupuestoDto

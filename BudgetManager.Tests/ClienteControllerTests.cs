@@ -43,7 +43,7 @@ namespace BudgetManager.Tests
             var svc = new StubClienteService();
             var ctl = Crear(svc);
 
-            var result = await ctl.CrearClienteAsync(new CreateClienteDto { Nombre = "Ana", Contacto = "11", Dni = "123" });
+            var result = await ctl.CrearClienteAsync(new CreateClienteDto { Nombre = "Ana", Contacto = "11", Dni = "30111222" });
             result.Success.Should().BeTrue();
             result.Data.Should().Be(svc.IdCreado);
         }

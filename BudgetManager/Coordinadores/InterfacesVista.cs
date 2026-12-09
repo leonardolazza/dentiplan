@@ -30,6 +30,9 @@ namespace BudgetManager.Coordinadores
         void ConectarAutocompletadoTratamientos();
         CreatePresupuestoUnificadoDto LeerDatosAlta();
         void AutocompletarClienteExistente(ClienteDto? cliente);
+
+        /// <summary>Marca la tarjeta del filtro activo y muestra el aviso "Filtro: ... ✕" (Ninguno = sin filtro).</summary>
+        void MostrarFiltroRapido(FiltroRapido filtro);
     }
 
     /// <summary>

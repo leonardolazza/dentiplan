@@ -142,6 +142,9 @@ namespace BudgetManager.Models.Data
                 entity.Property(e => e.Texto).HasColumnName("anotacion").IsRequired();
                 entity.Property(e => e.FechaRegistro).HasColumnName("fecha_registro").IsRequired();
                 entity.Property(e => e.Activo).HasColumnName("activo").HasDefaultValue(true);
+                entity.Property(e => e.Tipo).HasColumnName("tipo").HasMaxLength(30).IsRequired();
+                entity.Property(e => e.EsAlerta).HasColumnName("es_alerta");
+                entity.Property(e => e.FechaModificacion).HasColumnName("fecha_modificacion");
 
                 entity.HasOne(d => d.Cliente)
                       .WithMany(p => p.Anotaciones)

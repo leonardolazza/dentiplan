@@ -44,7 +44,17 @@ namespace BudgetManager.Coordinadores
         private List<PresupuestoDetalleDto> _todosLosPresupuestos = new();
 
         private List<GrupoDeudorMes> _ultimosGrupos = new();
-        private bool _alertasDescartadas = false;
+
+        /// <summary>
+        /// El detalle de deudores arranca plegado: se ve solo la franja de una línea con el total
+        /// atrasado, y el detalle se abre a pedido (antes ocupaba media pantalla al abrir la app).
+        /// </summary>
+        private bool _alertasDescartadas = true;
+
+        private FiltroRapido _filtroRapido = FiltroRapido.Ninguno;
+
+        /// <summary>Filtro rápido activo (el de la tarjeta tocada), o Ninguno.</summary>
+        public FiltroRapido FiltroRapidoActual => _filtroRapido;
 
         public PresupuestoCoordinator(
             IPresupuestoController presupuestoController,
@@ -117,8 +127,41 @@ namespace BudgetManager.Coordinadores
                     cobradoMes = rep.Data.Sum(r => r.MontoPagado);
             }
 
-            var resumen = CalcularResumenDashboard(listado, cobradoMes);
+            var hoyFecha = DateTime.Today;
+            var resumen = CalcularResumenDashboard(listado, cobradoMes, hoyFecha);
+
+            // Ingresos de los últimos 6 meses: comparación con el mes anterior y la barrita.
+            if (_pagoController != null)
+            {
+                var inicioMes = new DateTime(hoyFecha.Year, hoyFecha.Month, 1);
+                var desde = inicioMes.AddMonths(-5);
+                var hasta = inicioMes.AddMonths(1).AddDays(-1);
+                var ing = await _pagoController.GetIngresosPorMesAsync(desde, hasta);
+                var datos = (ing != null && ing.Success && ing.Data != null) ? ing.Data.ToList() : new List<IngresoMensualDto>();
+                resumen.UltimosMeses = ArmarUltimosMeses(datos, inicioMes, 6);
+                resumen.CobradoMesAnterior = resumen.UltimosMeses[^2].Total;
+            }
+            resumen.NombreMesAnterior = CulturaEsAr.DateTimeFormat.GetMonthName(hoyFecha.AddMonths(-1).Month);
+
             _view.MostrarResumenDashboard(resumen);
+        }
+
+        private static readonly System.Globalization.CultureInfo CulturaEsAr = new("es-AR");
+
+        /// <summary>
+        /// Arma exactamente <paramref name="cantidad"/> meses terminando en el mes actual, con 0 en
+        /// los meses sin ingresos (la consulta solo devuelve meses con pagos).
+        /// </summary>
+        public static List<IngresoMensualDto> ArmarUltimosMeses(IEnumerable<IngresoMensualDto> datos, DateTime inicioMesActual, int cantidad)
+        {
+            var lista = new List<IngresoMensualDto>();
+            for (int i = cantidad - 1; i >= 0; i--)
+            {
+                var m = inicioMesActual.AddMonths(-i);
+                decimal total = datos.Where(d => d.Anio == m.Year && d.Mes == m.Month).Sum(d => d.Total);
+                lista.Add(new IngresoMensualDto { Anio = m.Year, Mes = m.Month, Total = total });
+            }
+            return lista;
         }
 
         /// <summary>
@@ -126,21 +169,44 @@ namespace BudgetManager.Coordinadores
         /// </summary>
         public static ResumenDashboardDto CalcularResumenDashboard(
             IEnumerable<PresupuestoDetalleDto>? listado,
-            decimal cobradoMesActual)
+            decimal cobradoMesActual,
+            DateTime? hoy = null)
         {
+            var dia = (hoy ?? DateTime.Today).Date;
             var items = (listado ?? Array.Empty<PresupuestoDetalleDto>()).ToList();
             decimal saldoPendiente = 0m;
             int saldados = 0;
             int vencidos = 0;
+            int conSaldo = 0;
+            decimal montoAtrasado = 0m;
+            int cuotasVencidas = 0;
+            int cuotasSemana = 0;
+            decimal montoSemana = 0m;
+            var pacientesAtrasados = new HashSet<int>();
 
             foreach (var p in items)
             {
                 var saldo = Services.Implementations.CalculadoraSaldos.CalcularSaldo(p.MontoTotal, p.TotalPagado);
                 saldoPendiente += saldo.SaldoPendiente;
+                if (saldo.SaldoPendiente > 0.01m)
+                    conSaldo++;
                 if (saldo.SaldoPendiente <= 0.01m && p.MontoTotal > 0m)
                     saldados++;
                 if (p.EstaVencido)
                     vencidos++;
+
+                decimal atrasado = PanelDelDia.MontoAtrasado(p, dia);
+                if (atrasado > 0.01m)
+                {
+                    montoAtrasado += atrasado;
+                    pacientesAtrasados.Add(p.IdCliente);
+                }
+                cuotasVencidas += PanelDelDia.CuotasImpagas(p).Count(c => c.fecha < dia);
+                foreach (var c in PanelDelDia.CuotasDeLaSemana(p, dia))
+                {
+                    cuotasSemana++;
+                    montoSemana += c.faltante;
+                }
             }
 
             return new ResumenDashboardDto
@@ -149,8 +215,32 @@ namespace BudgetManager.Coordinadores
                 SaldoPendienteTotal = saldoPendiente,
                 PresupuestosActivos = items.Count,
                 PresupuestosSaldados = saldados,
-                PresupuestosVencidos = vencidos
+                PresupuestosVencidos = vencidos,
+                PresupuestosConSaldo = conSaldo,
+                PacientesAtrasados = pacientesAtrasados.Count,
+                MontoAtrasado = montoAtrasado,
+                CuotasVencidas = cuotasVencidas,
+                CuotasSemana = cuotasSemana,
+                MontoSemana = montoSemana
             };
+        }
+
+        /// <summary>
+        /// Activa el filtro de la tarjeta tocada; si ya estaba activo, lo quita (tocar de nuevo
+        /// la misma tarjeta vuelve a mostrar todo). Vuelve a la página 1.
+        /// </summary>
+        public void AlternarFiltroRapido(FiltroRapido filtro)
+        {
+            _filtroRapido = _filtroRapido == filtro ? FiltroRapido.Ninguno : filtro;
+            _currentPage = 1;
+            MostrarPaginaFiltrada();
+            _view.MostrarFiltroRapido(_filtroRapido);
+        }
+
+        public void QuitarFiltroRapido()
+        {
+            if (_filtroRapido == FiltroRapido.Ninguno) return;
+            AlternarFiltroRapido(_filtroRapido);
         }
 
         public async Task CargarListadoAsync()
@@ -196,6 +286,12 @@ namespace BudgetManager.Coordinadores
             IEnumerable<PresupuestoDetalleDto> query = sinFiltro
                 ? _todosLosPresupuestos
                 : _todosLosPresupuestos.Where(item => item != null && UiHelpers.CoincideFiltro(item, _searchText, _searchDni));
+
+            if (_filtroRapido != FiltroRapido.Ninguno)
+            {
+                var hoy = DateTime.Today;
+                query = query.Where(item => item != null && PanelDelDia.CumpleFiltro(item, _filtroRapido, hoy));
+            }
 
             query = _ordenActual switch
             {
@@ -276,7 +372,12 @@ namespace BudgetManager.Coordinadores
 
         private void ActualizarAlertasDesdeListado(IEnumerable<PresupuestoDetalleDto> listado)
         {
-            _ultimosGrupos = AgrupadorDeudores.AgruparPorMes(listado, DateTime.Now.Month);
+            // Solo cuenta como deudor quien tiene pagos ATRASADOS (cuotas vencidas sin pagar). Un
+            // presupuesto recién creado con cuotas a futuro ya no aparece. Sin plan de pagos se
+            // mantiene la regla anterior (todo saldo pendiente).
+            var hoy = DateTime.Today;
+            _ultimosGrupos = AgrupadorDeudores.AgruparPorMes(
+                listado.Where(p => PanelDelDia.EsDeudorAtrasado(p, hoy)), DateTime.Now.Month);
             _view.MostrarAlertas(_ultimosGrupos, _alertasDescartadas);
         }
 

@@ -1,83 +1,129 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using BudgetManager.Controllers.Interfaces;
+using System.IO;
+using System.Reflection;
 using BudgetManager.Models.DTOs;
+using BudgetManager.Models.Validators;
 using FluentAssertions;
 using Xunit;
 
 namespace BudgetManager.Tests
 {
     /// <summary>
-    /// Cubre el contrato que consume AnotacionesDetalleWindow:
-    /// cargar el historial por cliente (ordenado) y agregar una nota.
-    /// Usa un stub de IAnotacionController (sin STA / UI).
+    /// Cubre AnotacionesDetalleWindow sin instanciar WPF (el pack URI del Icon no resuelve
+    /// fuera del ejecutable real): se lee el .xaml como archivo y se prueba la lógica pura
+    /// del code-behind. El contrato del controller real se cubre en AnotacionControllerTests.
     /// </summary>
     public class AnotacionesDetalleWindowTests
     {
-        private sealed class AnotacionControllerStub : IAnotacionController
+        private static string Xaml
         {
-            private readonly List<AnotacionDto> _notas = new();
-            public int AgregarLlamado { get; private set; }
-
-            public AnotacionControllerStub(params AnotacionDto[] notas) => _notas.AddRange(notas);
-
-            public Task<OperationResult<IEnumerable<AnotacionDto>>> GetByClienteIdAsync(int clienteId)
+            get
             {
-                var lista = _notas.Where(n => n.IdCliente == clienteId).ToList();
-                return Task.FromResult(OperationResult<IEnumerable<AnotacionDto>>.Ok(lista));
-            }
-
-            public Task<OperationResult<int>> AgregarAnotacionAsync(CreateAnotacionDto dto)
-            {
-                AgregarLlamado++;
-                _notas.Add(new AnotacionDto
-                {
-                    Id = _notas.Count + 1,
-                    IdCliente = dto.IdCliente,
-                    Texto = dto.Texto,
-                    FechaRegistro = dto.FechaRegistro,
-                    Activo = true
-                });
-                return Task.FromResult(OperationResult<int>.Ok(_notas.Count));
+                // El test corre desde BudgetManager.Tests/bin/Debug/net9.0-windows: subimos
+                // cuatro niveles hasta la raíz del repo y leemos el .xaml del proyecto.
+                var raiz = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+                return File.ReadAllText(Path.Combine(raiz, "BudgetManager", "AnotacionesDetalleWindow.xaml"));
             }
         }
 
+        // ---- ArmarMensajeError ----
+
         [Fact]
-        public async Task GetByClienteId_devuelve_solo_las_del_cliente()
+        public void ArmarMensajeError_resultado_nulo_da_mensaje_por_defecto()
         {
-            var stub = new AnotacionControllerStub(
-                new AnotacionDto { Id = 1, IdCliente = 5, Texto = "A", FechaRegistro = DateTime.Now.AddDays(-1) },
-                new AnotacionDto { Id = 2, IdCliente = 9, Texto = "B", FechaRegistro = DateTime.Now });
-
-            var res = await stub.GetByClienteIdAsync(5);
-
-            res.Success.Should().BeTrue();
-            res.Data!.Should().ContainSingle().Which.Texto.Should().Be("A");
+            AnotacionesDetalleWindow.ArmarMensajeError(null)
+                .Should().Be("No se pudo agregar la anotación.");
         }
 
         [Fact]
-        public async Task AgregarAnotacion_persiste_con_cliente_y_texto()
+        public void ArmarMensajeError_sin_errores_devuelve_solo_el_mensaje()
         {
-            var stub = new AnotacionControllerStub();
-            var dto = new CreateAnotacionDto { IdCliente = 7, Texto = "Recordar llamar", FechaRegistro = DateTime.Now };
-
-            var res = await stub.AgregarAnotacionAsync(dto);
-
-            res.Success.Should().BeTrue();
-            stub.AgregarLlamado.Should().Be(1);
-            var todas = (await stub.GetByClienteIdAsync(7)).Data!.ToList();
-            todas.Should().ContainSingle().Which.Texto.Should().Be("Recordar llamar");
+            var res = OperationResult<int>.Fail("El cliente ID 3 no existe o está inactivo.");
+            AnotacionesDetalleWindow.ArmarMensajeError(res)
+                .Should().Be("El cliente ID 3 no existe o está inactivo.");
         }
 
         [Fact]
-        public async Task GetByClienteId_cliente_sin_notas_devuelve_lista_vacia()
+        public void ArmarMensajeError_con_errores_los_lista_con_vinetas_debajo_del_mensaje()
         {
-            var stub = new AnotacionControllerStub();
-            var res = await stub.GetByClienteIdAsync(123);
-            res.Success.Should().BeTrue();
-            res.Data!.Should().BeEmpty();
+            var res = OperationResult<int>.Fail("Validación fallida al agregar anotación.",
+                new List<string> { "Error A", "Error B" });
+
+            AnotacionesDetalleWindow.ArmarMensajeError(res)
+                .Should().Be("Validación fallida al agregar anotación.\n• Error A\n• Error B");
+        }
+
+        [Fact]
+        public void ArmarMensajeError_mensaje_vacio_con_errores_no_deja_linea_en_blanco()
+        {
+            var res = OperationResult<int>.Fail("", new List<string> { "Error A" });
+
+            AnotacionesDetalleWindow.ArmarMensajeError(res)
+                .Should().Be("No se pudo agregar la anotación.\n• Error A");
+        }
+
+        // ---- XAML ----
+
+        [Fact]
+        public void El_cuadro_de_texto_crece_y_no_tiene_alto_fijo()
+        {
+            var xaml = Xaml;
+            xaml.Should().Contain("x:Name=\"txtNuevaAnotacion\"");
+            xaml.Should().Contain("MinHeight=\"34\"");
+            xaml.Should().Contain("MaxHeight=\"90\"");
+            xaml.Should().Contain("VerticalScrollBarVisibility=\"Auto\"");
+        }
+
+        [Fact]
+        public void Enter_agrega_y_Esc_cierra()
+        {
+            var xaml = Xaml;
+            xaml.Should().Contain("IsDefault=\"True\"", "Enter en el cuadro de texto debe agregar la nota");
+            xaml.Should().Contain("IsCancel=\"True\"", "Esc debe cerrar la ventana");
+        }
+
+        [Fact]
+        public void El_boton_agregar_usa_el_icono_de_agregar()
+        {
+            Xaml.Should().Contain("&#xE710;", "E710 es el glifo 'Add' de Segoe MDL2 Assets");
+        }
+
+        // ---- Code-behind ----
+
+        [Fact]
+        public void Tiene_guarda_contra_doble_guardado()
+        {
+            typeof(AnotacionesDetalleWindow)
+                .GetField("_guardando", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Should().NotBeNull("el botón Agregar no debe poder guardar la misma nota dos veces");
+        }
+
+        // ---- Validador (el límite lo comparte la UI) ----
+
+        [Fact]
+        public void Validador_acepta_texto_en_el_limite()
+        {
+            var dto = new CreateAnotacionDto
+            {
+                IdCliente = 1,
+                Texto = new string('a', CreateAnotacionDtoValidator.MaxLargoTexto)
+            };
+            new CreateAnotacionDtoValidator().Validate(dto).IsValid.Should().BeTrue();
+        }
+
+        [Fact]
+        public void Validador_rechaza_texto_mas_largo_que_el_limite()
+        {
+            var dto = new CreateAnotacionDto
+            {
+                IdCliente = 1,
+                Texto = new string('a', CreateAnotacionDtoValidator.MaxLargoTexto + 1)
+            };
+            var r = new CreateAnotacionDtoValidator().Validate(dto);
+            r.IsValid.Should().BeFalse();
+            r.Errors.Should().ContainSingle()
+                .Which.ErrorMessage.Should().Contain(CreateAnotacionDtoValidator.MaxLargoTexto.ToString());
         }
     }
 }

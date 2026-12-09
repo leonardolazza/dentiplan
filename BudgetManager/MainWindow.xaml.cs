@@ -13,6 +13,7 @@ using BudgetManager.Coordinadores;
 using BudgetManager.Helpers;
 using BudgetManager.Models.Catalogos;
 using BudgetManager.Models.DTOs;
+using BudgetManager.Services;
 using BudgetManager.Services.Interfaces;
 
 namespace BudgetManager
@@ -87,6 +88,96 @@ namespace BudgetManager
         private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
             await Helpers.SafeAsync.RunAsync(() => _presupuestoCoordinator.CargarInicialAsync());
+
+            // Backup automático: uno al abrir (si el último tiene más de 4 h) y después se revisa
+            // cada 15 minutos. Así hay copia aunque la PC se apague sin cerrar la app.
+            ActualizarSaludo();
+            ActualizarIndicadorBackup();
+            await EjecutarBackupAutomaticoAsync();
+            _timerBackup = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(15) };
+            _timerBackup.Tick += async (_, _) =>
+            {
+                ActualizarSaludo(); // si la app queda abierta pasada la medianoche
+                await EjecutarBackupAutomaticoAsync();
+            };
+            _timerBackup.Start();
+        }
+
+        private System.Windows.Threading.DispatcherTimer? _timerBackup;
+        private bool _backupAutomaticoEnCurso;
+
+        /// <summary>
+        /// Corre el backup automático fuera del hilo de la UI (copiar la base puede tardar) y
+        /// actualiza el indicador. Un fallo no interrumpe el trabajo: queda en el log y en el menú.
+        /// </summary>
+        private async Task EjecutarBackupAutomaticoAsync()
+        {
+            if (_backupAutomaticoEnCurso || _cerrandoPorBackup) return;
+            _backupAutomaticoEnCurso = true;
+            try
+            {
+                var res = await Task.Run(() => _backupService.BackupAutomaticoSiCorrespondeAsync(
+                    Services.Implementations.BackupService.IntervaloAutomatico));
+                if (res.Success)
+                {
+                    if (res.Data)
+                        System.Diagnostics.Debug.WriteLine($"[BackupAutomatico] {res.Message}");
+                    ActualizarIndicadorBackup();
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine($"[BackupAutomatico] Falló: {res.Message}");
+                    try { GlobalExceptionHandler.GlobalExceptionHandler.RegistrarLogPublico(new Exception(res.Message), "BackupAutomatico"); } catch { }
+                    ActualizarIndicadorBackup(res.Message);
+                }
+            }
+            catch (Exception ex)
+            {
+                try { GlobalExceptionHandler.GlobalExceptionHandler.RegistrarLogPublico(ex, "BackupAutomatico"); } catch { }
+                ActualizarIndicadorBackup(ex.Message);
+            }
+            finally
+            {
+                _backupAutomaticoEnCurso = false;
+            }
+        }
+
+        /// <summary>
+        /// Muestra en el menú Backup y en el tooltip del botón cuándo fue el último backup.
+        /// Si el último intento automático falló, lo dice ahí (sin cartel que interrumpa).
+        /// </summary>
+        private void ActualizarIndicadorBackup(string? error = null)
+        {
+            var ultimo = _backupService.ObtenerFechaUltimoBackup();
+            string cuando = UiHelpers.TextoUltimoBackup(ultimo, DateTime.Now);
+            string texto = "Último backup: " + cuando;
+            if (error != null) texto += "  ⚠ el último intento automático falló";
+            if (menuUltimoBackup != null) menuUltimoBackup.Header = "🕒 " + texto;
+
+            // Verde: reciente. Amarillo: más de 24 h. Rojo: falló o nunca se hizo.
+            var estado = UiHelpers.EstadoBackup(ultimo, DateTime.Now, error != null);
+            var (fondo, borde, letra) = estado switch
+            {
+                EstadoIndicador.Ok => ("#ecfdf5", "#6ee7b7", "#047857"),
+                EstadoIndicador.Atencion => ("#fffbeb", "#fcd34d", "#b45309"),
+                _ => ("#fef2f2", "#fca5a5", "#b91c1c")
+            };
+            if (bdrBackupEstado != null)
+            {
+                bdrBackupEstado.Background = (Brush)new BrushConverter().ConvertFrom(fondo)!;
+                bdrBackupEstado.BorderBrush = (Brush)new BrushConverter().ConvertFrom(borde)!;
+                bdrBackupEstado.ToolTip = (error == null ? texto : $"{texto}\n{error}") + "\nClic para ver las opciones de backup.";
+            }
+            if (lblBackupEstado != null)
+            {
+                lblBackupEstado.Text = "● Backup: " + cuando;
+                lblBackupEstado.Foreground = (Brush)new BrushConverter().ConvertFrom(letra)!;
+            }
+        }
+
+        private void ActualizarSaludo()
+        {
+            if (lblFechaHoy != null) lblFechaHoy.Text = UiHelpers.TextoFechaLarga(DateTime.Today);
         }
 
         // ===================================================================
@@ -173,7 +264,8 @@ namespace BudgetManager
                     contacto,
                     presus.Data ?? new List<PresupuestoDetalleDto>(),
                     notas.Data ?? new List<AnotacionDto>(),
-                    pagos.Data ?? new List<PagoDto>());
+                    pagos.Data ?? new List<PagoDto>(),
+                    cliente.Data?.Dni);
 
                 // ID-015: validar que el PDF se generó correctamente antes de abrirlo.
                 if (EsArchivoValidoParaAbrir(sfd.FileName))
@@ -191,16 +283,16 @@ namespace BudgetManager
                 MessageBox.Show($"No se pudo generar la historia del paciente: {ex.Message}", "Historia del paciente", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
-        private void BtnBackup_Click(object sender, RoutedEventArgs e)
+        private void BackupEstado_Click(object sender, MouseButtonEventArgs e) => AbrirMenuDebajo(bdrBackupEstado);
+
+        private void BtnHerramientas_Click(object sender, RoutedEventArgs e) => AbrirMenuDebajo(btnHerramientas);
+
+        private static void AbrirMenuDebajo(FrameworkElement? elemento)
         {
-            if (btnBackup?.ContextMenu != null)
-            {
-                btnBackup.ContextMenu.PlacementTarget = btnBackup;
-                btnBackup.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-                btnBackup.ContextMenu.IsOpen = true;
-                return;
-            }
-            MenuBackupAhora_Click(sender, e);
+            if (elemento?.ContextMenu == null) return;
+            elemento.ContextMenu.PlacementTarget = elemento;
+            elemento.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            elemento.ContextMenu.IsOpen = true;
         }
 
         private async void MenuBackupAhora_Click(object sender, RoutedEventArgs e)
@@ -217,6 +309,7 @@ namespace BudgetManager
                 return;
 
             var result = await _backupService.BackupNowAsync();
+            ActualizarIndicadorBackup();
             if (result.Success)
                 MessageBox.Show(result.Message, "Backup de la base de datos", MessageBoxButton.OK, MessageBoxImage.Information);
             else
@@ -295,6 +388,7 @@ namespace BudgetManager
             if (_cerrandoPorBackup) return;
             _cerrandoPorBackup = true;
             e.Cancel = true;
+            _timerBackup?.Stop();
 
             _ = Task.Run(async () =>
             {
@@ -351,7 +445,7 @@ namespace BudgetManager
         }
         private async void BtnEditAgregarAnotacion_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.AgregarAnotacionAsync());
 
-        private void BtnVerAnotacionesDetalle_Click(object sender, RoutedEventArgs e)
+        private async void BtnVerAnotacionesDetalle_Click(object sender, RoutedEventArgs e)
         {
             if (_currentEditClienteId <= 0)
             {
@@ -366,6 +460,9 @@ namespace BudgetManager
                 Owner = this
             };
             ventana.ShowDialog();
+
+            // Las notas agregadas en la ventana de detalle tienen que verse en el panel.
+            await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.RecargarAnotacionesAsync(), "Anotaciones");
         }
 
         private async void BtnExportarPdf_Click(object sender, RoutedEventArgs e) => await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.ExportarPdfAsync());
@@ -447,17 +544,113 @@ namespace BudgetManager
         public void MostrarResumenDashboard(ResumenDashboardDto resumen)
         {
             if (resumen == null) return;
+
+            // Cobrado este mes + comparación + barrita
             if (lblKpiCobradoMes != null)
                 lblKpiCobradoMes.Text = resumen.CobradoMesActual.ToString("C2");
+            if (lblKpiCobradoVariacion != null)
+            {
+                var variacion = PanelDelDia.VariacionPorcentual(resumen.CobradoMesActual, resumen.CobradoMesAnterior);
+                lblKpiCobradoVariacion.Text = variacion == null && resumen.UltimosMeses.Count > 0
+                    ? $"Sin cobros en {resumen.NombreMesAnterior} para comparar"
+                    : PanelDelDia.TextoVariacion(variacion, resumen.NombreMesAnterior);
+                lblKpiCobradoVariacion.Foreground = variacion switch
+                {
+                    > 0 => new SolidColorBrush(Color.FromRgb(5, 150, 105)),
+                    < 0 => new SolidColorBrush(Color.FromRgb(185, 28, 28)),
+                    _ => new SolidColorBrush(Color.FromRgb(71, 85, 105))
+                };
+            }
+            DibujarBarrita(resumen.UltimosMeses);
+
+            // Saldo pendiente
             if (lblKpiSaldoPendiente != null)
                 lblKpiSaldoPendiente.Text = resumen.SaldoPendienteTotal.ToString("C2");
+            if (lblKpiSaldoDetalle != null)
+                lblKpiSaldoDetalle.Text = resumen.PresupuestosConSaldo == 1
+                    ? "1 presupuesto con saldo" : $"{resumen.PresupuestosConSaldo} presupuestos con saldo";
+
+            // Para cobrar
+            if (lblKpiAtrasado != null)
+                lblKpiAtrasado.Text = resumen.MontoAtrasado.ToString("C2");
+            if (lblKpiAtrasadoDetalle != null)
+                lblKpiAtrasadoDetalle.Text = resumen.PacientesAtrasados == 0
+                    ? "Nadie atrasado ✓"
+                    : (resumen.PacientesAtrasados == 1 ? "1 paciente atrasado" : $"{resumen.PacientesAtrasados} pacientes atrasados")
+                      + (resumen.CuotasVencidas > 0 ? $" · {resumen.CuotasVencidas} cuota(s) vencida(s)" : "");
+            if (lblKpiSemana != null)
+                lblKpiSemana.Text = resumen.CuotasSemana == 0
+                    ? "Esta semana no vence ninguna cuota"
+                    : $"Esta semana vencen {resumen.CuotasSemana} cuota(s): {resumen.MontoSemana:C2} ›";
+
+            // Presupuestos
             if (lblKpiPresupuestos != null)
+                lblKpiPresupuestos.Text = $"{resumen.PresupuestosActivos} activos · {resumen.PresupuestosSaldados} saldados";
+            if (lblKpiVencidos != null)
+                lblKpiVencidos.Text = resumen.PresupuestosVencidos == 0
+                    ? "Ninguno vencido sin aceptar"
+                    : $"⚠ {resumen.PresupuestosVencidos} vencido(s) sin aceptar";
+        }
+
+        /// <summary>Barras de los últimos 6 meses (la del mes actual más oscura) con el monto en el tooltip.</summary>
+        private void DibujarBarrita(List<IngresoMensualDto> meses)
+        {
+            if (pnlSparkline == null) return;
+            pnlSparkline.Children.Clear();
+            if (meses == null || meses.Count == 0) return;
+
+            decimal max = meses.Max(m => m.Total);
+            var cultura = new System.Globalization.CultureInfo("es-AR");
+            for (int i = 0; i < meses.Count; i++)
             {
-                string extra = resumen.PresupuestosVencidos > 0
-                    ? $" · {resumen.PresupuestosVencidos} vencido(s)"
-                    : string.Empty;
-                lblKpiPresupuestos.Text = $"{resumen.PresupuestosActivos} activos · {resumen.PresupuestosSaldados} saldados{extra}";
+                var m = meses[i];
+                double alto = max <= 0 ? 2 : Math.Max(2, (double)(m.Total / max) * 30);
+                bool actual = i == meses.Count - 1;
+                pnlSparkline.Children.Add(new System.Windows.Shapes.Rectangle
+                {
+                    Width = 7,
+                    Height = alto,
+                    Margin = new Thickness(1, 0, 1, 0),
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    RadiusX = 1.5,
+                    RadiusY = 1.5,
+                    Fill = new SolidColorBrush(actual ? Color.FromRgb(5, 150, 105) : Color.FromRgb(167, 243, 208)),
+                    ToolTip = $"{cultura.DateTimeFormat.GetMonthName(m.Mes)} {m.Anio}: {m.Total.ToString("C2", cultura)}"
+                });
             }
+        }
+
+        public void MostrarFiltroRapido(FiltroRapido filtro)
+        {
+            if (lblFiltroRapido != null) lblFiltroRapido.Text = "Filtro: " + PanelDelDia.NombreFiltro(filtro);
+            if (bdrFiltroRapido != null)
+                bdrFiltroRapido.Visibility = filtro == FiltroRapido.Ninguno ? Visibility.Collapsed : Visibility.Visible;
+
+            // La tarjeta del filtro activo queda resaltada.
+            void Marcar(Button? card, bool activa)
+            {
+                if (card == null) return;
+                card.Background = activa
+                    ? new SolidColorBrush(Color.FromRgb(240, 253, 250))
+                    : Brushes.White;
+                card.BorderThickness = activa ? new Thickness(2, 2, 2, 4) : new Thickness(1, 1, 1, 3);
+            }
+            Marcar(cardSaldo, filtro == FiltroRapido.ConSaldo);
+            Marcar(cardParaCobrar, filtro == FiltroRapido.Atrasados || filtro == FiltroRapido.VencenEstaSemana);
+            Marcar(cardPresupuestos, filtro == FiltroRapido.PresupuestosVencidos);
+        }
+
+        private void CardCobrado_Click(object sender, RoutedEventArgs e) => BtnReportesIngresos_Click(sender, e);
+        private void CardSaldo_Click(object sender, RoutedEventArgs e) => _presupuestoCoordinator.AlternarFiltroRapido(FiltroRapido.ConSaldo);
+        private void CardParaCobrar_Click(object sender, RoutedEventArgs e) => _presupuestoCoordinator.AlternarFiltroRapido(FiltroRapido.Atrasados);
+        private void CardPresupuestos_Click(object sender, RoutedEventArgs e) => _presupuestoCoordinator.AlternarFiltroRapido(FiltroRapido.PresupuestosVencidos);
+        private void BtnQuitarFiltroRapido_Click(object sender, RoutedEventArgs e) => _presupuestoCoordinator.QuitarFiltroRapido();
+
+        private void LblKpiSemana_Click(object sender, MouseButtonEventArgs e)
+        {
+            // El texto está dentro de la tarjeta: sin esto, el clic también activaría el filtro de la tarjeta.
+            e.Handled = true;
+            _presupuestoCoordinator.AlternarFiltroRapido(FiltroRapido.VencenEstaSemana);
         }
 
         public void AplicarFiltro()
@@ -497,26 +690,36 @@ namespace BudgetManager
 
             if (deudasActivas > 0)
             {
-                if (btnAlertasHeader != null) btnAlertasHeader.Content = $"⚠️ Ver Deudores ({deudasActivas})";
-                if (lblAlertaInfo != null) lblAlertaInfo.Text = $"* Se detectaron {deudasActivas} deudor(es) con saldo pendiente, agrupados por mes.";
-                if (grpAlertas != null) grpAlertas.Header = "⚠️ Deudores por Mes (Avisos de Falta de Pago)";
+                var hoy = DateTime.Today;
+                var deudores = grupos.SelectMany(g => g.Deudores).ToList();
+                decimal atrasado = deudores.Sum(d => PanelDelDia.MontoAtrasado(d, hoy));
+                int pacientes = deudores.Select(d => d.IdCliente).Distinct().Count();
 
-                if (!alertasDescartadas)
+                if (lblFranjaDeudores != null)
+                    lblFranjaDeudores.Text = (pacientes == 1 ? "⚠ 1 paciente con pagos atrasados" : $"⚠ {pacientes} pacientes con pagos atrasados")
+                        + $" · {atrasado:C2}";
+                if (lblAlertaInfo != null) lblAlertaInfo.Text = "* Pacientes con cuotas vencidas sin pagar, agrupados por mes de aviso.";
+                if (grpAlertas != null)
                 {
-                    if (grpAlertas != null) grpAlertas.Visibility = Visibility.Visible;
-                    if (btnAlertasHeader != null) btnAlertasHeader.Visibility = Visibility.Collapsed;
+                    grpAlertas.Header = "⚠️ Pagos atrasados por mes";
+                    grpAlertas.Visibility = alertasDescartadas ? Visibility.Collapsed : Visibility.Visible;
                 }
-                else
-                {
-                    if (grpAlertas != null) grpAlertas.Visibility = Visibility.Collapsed;
-                    if (btnAlertasHeader != null) btnAlertasHeader.Visibility = Visibility.Visible;
-                }
+                if (btnFranjaDeudores != null) btnFranjaDeudores.Content = alertasDescartadas ? "Ver detalle ▾" : "Ocultar detalle ▴";
+                if (bdrFranjaDeudores != null) bdrFranjaDeudores.Visibility = Visibility.Visible;
             }
             else
             {
                 if (grpAlertas != null) grpAlertas.Visibility = Visibility.Collapsed;
-                if (btnAlertasHeader != null) btnAlertasHeader.Visibility = Visibility.Collapsed;
+                if (bdrFranjaDeudores != null) bdrFranjaDeudores.Visibility = Visibility.Collapsed;
             }
+        }
+
+        private void BtnFranjaDeudores_Click(object sender, RoutedEventArgs e)
+        {
+            if (grpAlertas != null && grpAlertas.Visibility == Visibility.Visible)
+                _presupuestoCoordinator.AceptarAlertasSolicitado();
+            else
+                _presupuestoCoordinator.VerAlertasSolicitado();
         }
 
         private void BtnVerAlertas_Click(object sender, RoutedEventArgs e) => _presupuestoCoordinator.VerAlertasSolicitado();
@@ -548,6 +751,7 @@ namespace BudgetManager
 
         public void LimpiarAlta()
         {
+            _altaAutocompletadaPorDni = false;
             txtCliNombre?.Clear();
             txtCliContacto?.Clear();
             txtCliDni?.Clear();
@@ -566,9 +770,17 @@ namespace BudgetManager
             InicializarFechasAlta();
         }
 
+        /// <summary>
+        /// True cuando Nombre y Contacto del alta los completó el autocompletado por DNI. Si
+        /// después el DNI cambia a uno que no existe, esos datos son del paciente anterior y
+        /// se borran (antes quedaban "pegados" y se guardaban con el DNI nuevo).
+        /// </summary>
+        private bool _altaAutocompletadaPorDni;
+
         private async void TxtCliDni_LostFocus(object sender, RoutedEventArgs e)
         {
-            string dni = txtCliDni?.Text?.Trim() ?? string.Empty;
+            string dni = Helpers.DniHelper.Normalizar(txtCliDni?.Text);
+            if (txtCliDni != null && txtCliDni.Text != dni) txtCliDni.Text = dni;
             await Helpers.SafeAsync.RunAsync(() => _presupuestoCoordinator.BuscarClienteExistentePorDniAsync(dni));
         }
 
@@ -578,6 +790,7 @@ namespace BudgetManager
             {
                 if (txtCliNombre != null) txtCliNombre.Text = cliente.Nombre;
                 if (txtCliContacto != null) txtCliContacto.Text = cliente.Contacto;
+                _altaAutocompletadaPorDni = true;
                 if (lblCliExistenteInfo != null)
                 {
                     lblCliExistenteInfo.Text = $"✓ Paciente existente detectado: {cliente.Nombre} (se vinculará a su historial).";
@@ -586,6 +799,12 @@ namespace BudgetManager
             }
             else
             {
+                if (_altaAutocompletadaPorDni)
+                {
+                    txtCliNombre?.Clear();
+                    txtCliContacto?.Clear();
+                    _altaAutocompletadaPorDni = false;
+                }
                 if (lblCliExistenteInfo != null)
                 {
                     lblCliExistenteInfo.Text = string.Empty;
@@ -596,10 +815,11 @@ namespace BudgetManager
 
         public void InicializarFechasAlta()
         {
-            if (dpPagoSenaFecha != null) dpPagoSenaFecha.SelectedDate = DateTime.Today;
-            if (dpPagoC1Fecha != null) dpPagoC1Fecha.SelectedDate = DateTime.Today.AddDays(30);
-            if (dpPagoC2Fecha != null) dpPagoC2Fecha.SelectedDate = DateTime.Today.AddDays(60);
-            if (dpPagoC3Fecha != null) dpPagoC3Fecha.SelectedDate = DateTime.Today.AddDays(90);
+            var fechas = UiHelpers.CalcularVencimientosPlan(DateTime.Today);
+            if (dpPagoSenaFecha != null) dpPagoSenaFecha.SelectedDate = fechas[0];
+            if (dpPagoC1Fecha != null) dpPagoC1Fecha.SelectedDate = fechas[1];
+            if (dpPagoC2Fecha != null) dpPagoC2Fecha.SelectedDate = fechas[2];
+            if (dpPagoC3Fecha != null) dpPagoC3Fecha.SelectedDate = fechas[3];
         }
 
         public void CargarMesesAlta()
@@ -681,7 +901,7 @@ namespace BudgetManager
         {
             string nombre = txtCliNombre?.Text?.Trim() ?? "";
             string contacto = txtCliContacto?.Text?.Trim() ?? "";
-            string dni = txtCliDni?.Text?.Trim() ?? "";
+            string dni = Helpers.DniHelper.Normalizar(txtCliDni?.Text);
             string descripcion = txtPresDescripcion?.Text?.Trim() ?? "";
             decimal montoTotal = Helpers.DecimalExtensions.ParseMonto(txtPresMonto?.Text);
             int mesAviso = (cmbPresMes?.SelectedIndex ?? 0) + 1;
@@ -842,7 +1062,11 @@ namespace BudgetManager
                     }
                 }
 
-                if (lblEditSaldoPendiente != null) lblEditSaldoPendiente.Text = $"Saldo Pendiente: {saldoRestante.ToString("C2")}";
+                // saldoRestante negativo = el paciente pagó de más (saldo a favor, ID-012).
+                if (lblEditSaldoPendiente != null)
+                    lblEditSaldoPendiente.Text = saldoRestante >= 0
+                        ? $"Saldo Pendiente: $ {Helpers.DecimalExtensions.FormatMonto(saldoRestante)}"
+                        : $"Saldo a favor del paciente: $ {Helpers.DecimalExtensions.FormatMonto(-saldoRestante)}";
                 if (txtEditPagoMonto != null) txtEditPagoMonto.Text = "0,00";
 
                 MostrarTab(1);
@@ -885,9 +1109,10 @@ namespace BudgetManager
                 foreach (var note in notas)
                 {
                     if (note != null)
-                        lstEditAnotaciones.Items.Add($"[{note.FechaRegistro:dd/MM/yyyy HH:mm}] {note.Texto}");
+                        lstEditAnotaciones.Items.Add(AnotacionesHelper.LineaListado(note));
                 }
             }
+
             if (txtEditNuevaAnotacion != null) txtEditNuevaAnotacion.Clear();
         }
 
@@ -952,7 +1177,7 @@ namespace BudgetManager
 
             string nuevoNombre = txtEditNombre?.Text?.Trim() ?? "";
             string nuevoContacto = txtEditContacto?.Text?.Trim() ?? "";
-            string nuevoDni = txtEditDni?.Text?.Trim() ?? "";
+            string nuevoDni = Helpers.DniHelper.Normalizar(txtEditDni?.Text);
             string descripcion = txtEditDescripcion?.Text?.Trim() ?? "";
             decimal monto = Helpers.DecimalExtensions.ParseMonto(txtEditMonto?.Text);
             int mesAviso = (cmbEditMes?.SelectedIndex ?? 0) + 1;

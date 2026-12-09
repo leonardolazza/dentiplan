@@ -36,7 +36,11 @@ namespace BudgetManager.Repositories.Implementations
                         FechaCreacion = p.FechaCreacion,
                         MontoTotal = p.MontoTotal,
                         TotalPagado = p.Pagos.Sum(pg => (decimal?)pg.MontoPagado) ?? 0m,
-                        MesAviso = p.MesAviso
+                        MesAviso = p.MesAviso,
+                        // Plan de pagos para el encabezado (pagos atrasados / vencen esta semana).
+                        Cuotas = p.Cuotas
+                            .Select(c => new CuotaResumenDto { FechaLimite = c.FechaLimite, Monto = c.Monto })
+                            .ToList()
                     })
                     .ToListAsync(), "Error al obtener el listado detallado de presupuestos.", context);
         }

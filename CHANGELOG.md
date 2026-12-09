@@ -5,6 +5,99 @@ Todas las entradas de cambios notables de este proyecto se documentan en este ar
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Removed
+- **Alertas fijadas en las anotaciones:** se quitaron la casilla "Fijar como alerta", los
+  recuadros rojos de alertas (ventana de anotaciones y panel de edición), la pastilla
+  "N pacientes con alertas" del encabezado y la sección de alertas del PDF del historial. Las
+  notas que estaban marcadas como alerta siguen como notas comunes. La columna `es_alerta`
+  queda en la base sin uso, para no requerir una migración. Las alertas de pagos atrasados no
+  cambian.
+
+### Added
+- **Recibo de pago rediseñado:** recuadro "Recibí de … la suma de …" con el monto grande y en
+  letras ("Son pesos ciento veintiún mil setecientos once con 20/100"), concepto con las
+  prestaciones del presupuesto, estado de cuenta (total, abonado a la fecha y saldo), una sola
+  firma (la de quien recibe) y la leyenda "Documento no válido como factura". Ya no lleva el
+  texto de conformidad del presupuesto ni pide la firma del paciente.
+- **Presupuesto en PDF rediseñado:** número de presupuesto, DNI, fecha de vencimiento de la
+  validez, tabla de prestaciones con código e importe y barra de total; las líneas escritas a
+  mano van como "Observaciones". Ya no muestra el estado interno ni repite solo la última
+  prestación como "Tratamiento". Conformidad y firmas quedan en la primera hoja; el cuadro de
+  seguimiento para completar a mano pasa a una hoja aparte, con más filas y columna de firma.
+- **Encabezado nuevo de la pantalla principal:**
+  - Saludo con la fecha ("Martes 8 de diciembre de 2026").
+  - Indicador de backup con semáforo (verde: menos de 24 h; amarillo: más viejo; rojo: falló o
+    nunca se hizo); al tocarlo se abre el menú de backup.
+  - Indicador "⚕ N pacientes con alertas" (notas fijadas como alerta).
+  - Backup, Editar aranceles y Datos del consultorio agrupados en el menú "Herramientas".
+- **Tarjetas que se pueden tocar:** Cobrado este mes (con "▲ 12% vs. noviembre" y una barrita de
+  los últimos 6 meses; abre Reportes), Saldo pendiente (filtra los presupuestos con saldo),
+  Para cobrar (pagos atrasados y lo que vence esta semana; filtra los atrasados) y Presupuestos
+  (filtra los vencidos sin aceptar). Tocar de nuevo la tarjeta, o "✕ Quitar filtro", vuelve a
+  mostrar todo.
+- **Pagos atrasados según el plan de cuotas:** lo pagado se aplica a las cuotas en orden de
+  vencimiento; solo cuenta como atrasado lo que venció y no se pagó. Un presupuesto recién creado
+  con cuotas a futuro ya no aparece como deudor. Sin plan de pagos se mantiene la regla anterior.
+
+### Changed
+- El panel de deudores que ocupaba media pantalla al abrir la app ahora es una franja de una línea
+  ("⚠ 2 pacientes con pagos atrasados · $ 183.066,80") con el detalle por mes plegado.
+- El listado general trae el plan de cuotas de cada presupuesto (`PresupuestoDetalleDto.Cuotas`).
+- **PDF "Historia del paciente" rediseñado:** DNI del paciente, recuadro de alertas, resumen de
+  cuenta (presupuestado, abonado, saldo pendiente y a favor), presupuestos con fecha y estado,
+  pagos que indican a qué presupuesto corresponden y anotaciones con su tipo. Los textos largos
+  pasan a varios renglones en lugar de encimarse, y una sección vacía dice "No hay pagos
+  registrados" en vez de mostrar una tabla vacía.
+- **Anotaciones con tipo:** General, Clínica, Pago, Turno o Administrativa, con ícono en las listas.
+- **Notas fijadas como alerta:** se muestran siempre en una banda roja arriba del paciente (en el
+  panel de edición y en la ventana de anotaciones) y resaltadas en el historial. Para alergias,
+  medicación, "cobrar antes de atender", etc.
+- **Editar y borrar notas** desde la ventana de anotaciones. Una nota editada muestra
+  "(editada dd/MM/aaaa HH:mm)"; el borrado es lógico (la nota deja de verse pero queda en la base).
+- El PDF de "Historia del paciente" marca las notas con [ALERTA] y su tipo.
+- Migración `AddTipoAlertaEdicionAnotaciones`: columnas `tipo` (por defecto "General"),
+  `es_alerta` y `fecha_modificacion`. Las notas existentes quedan como General, sin alerta.
+- **Backup automático:** además del backup al cerrar, la app hace uno al abrir y otro cada
+  4 horas mientras está abierta (si el último tiene más de 4 horas). Así hay copia aunque la PC
+  se apague sin cerrar la app. Corre en segundo plano y no interrumpe; si falla, queda en el log
+  y se avisa en el menú Backup.
+- **Historial diario:** además de las 20 copias más recientes, se conserva la última copia de
+  cada día de los últimos 30 días.
+- **Indicador "Último backup"** en el menú Backup y en el tooltip del botón.
+
+### Fixed
+- **PDFs:** la tabla de presupuestos de la historia se salía de la hoja; los títulos de sección se
+  pisaban con la tabla anterior; el título del encabezado quedaba cortado arriba; el texto de las
+  celdas tocaba el borde. Afecta para bien a todos los PDFs (presupuesto, recibo, reporte).
+- **Anotaciones del cliente (`AnotacionesDetalleWindow`):** el botón *Agregar Nota* se
+  desactiva mientras guarda, para que un doble clic no duplique la nota; el cuadro de texto
+  crece hasta 90 px con scroll en lugar de tener alto fijo; la fila seleccionada se pinta con
+  el color del tema; Enter agrega la nota y Esc cierra la ventana.
+- Los errores al cargar anotaciones se registran en el log de la aplicación y en la salida
+  de depuración (`Debug.WriteLine`), además del aviso al usuario.
+- **Pago mayor al saldo:** antes se registraba sin aviso y el listado mostraba un saldo negativo.
+  Ahora se pide confirmación indicando cuánto queda como saldo a favor, y el listado y el panel
+  muestran "A favor $ X" en lugar de "-$X".
+- **Reportes de Ingresos abría en el año anterior** (mostraba $0,00): ahora abre en el año actual.
+- **Formato de montos mezclado:** el listado mostraba `$304,278.00` (en-US) y las tarjetas
+  `$ 454.278,00`. WPF ahora usa es-AR en todos los controles (`Program.ConfigurarIdiomaWpf`).
+- **DNI:** se aceptaban letras ("12abc"). Ahora se exigen 7 u 8 números; los puntos, espacios y
+  guiones se quitan solos (`DniHelper`).
+- **Notas:** las agregadas en "Ver anotaciones en detalle" no aparecían en el panel hasta reabrir
+  el presupuesto.
+- **Alta con DNI cambiado:** si el autocompletado había cargado otro paciente, su nombre y
+  contacto quedaban en el formulario. Ahora se borran.
+- **Vencimientos del plan de pagos:** se sumaban 30/60/90 días y el día se corría
+  (8/12 → 7/1 → 6/2). Ahora vencen el mismo día de cada mes.
+
+### Changed
+- `CreateAnotacionDtoValidator` limita el texto a `MaxLargoTexto` (1000) caracteres; la ventana
+  usa la misma constante como `MaxLength`.
+- `AnotacionesDetalleWindowTests` ahora prueba la ventana real (XAML y code-behind) en lugar
+  de un stub del controller.
+
 ## [1.2.0] - 2026-11-24
 
 ### Fixed

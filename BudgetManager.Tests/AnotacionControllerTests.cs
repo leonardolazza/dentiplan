@@ -24,6 +24,10 @@ namespace BudgetManager.Tests
             public Task<IEnumerable<AnotacionDto>> GetByClienteIdAsync(int clienteId) =>
                 Task.FromResult<IEnumerable<AnotacionDto>>(Notas);
             public Task<int> AgregarAnotacionAsync(CreateAnotacionDto dto) => Task.FromResult(IdAgregado);
+            public UpdateAnotacionDto? UltimaEdicion;
+            public int? UltimoBorrado;
+            public Task EditarAnotacionAsync(UpdateAnotacionDto dto) { UltimaEdicion = dto; return Task.CompletedTask; }
+            public Task EliminarAnotacionAsync(int id) { UltimoBorrado = id; return Task.CompletedTask; }
         }
 
         private static AnotacionController Crear(StubAnotacionService svc) =>

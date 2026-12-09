@@ -13,6 +13,16 @@ namespace BudgetManager.Models.DTOs
         public bool Activo { get; set; } = true;
     }
 
+    /// <summary>
+    /// Fecha y monto de una cuota del plan, sin el resto de los datos: lo que necesita el
+    /// encabezado para saber qué está atrasado o vence esta semana.
+    /// </summary>
+    public class CuotaResumenDto
+    {
+        public DateTime? FechaLimite { get; set; }
+        public decimal Monto { get; set; }
+    }
+
     public class CreateCuotaDto
     {
         public int IdPresupuesto { get; set; }

@@ -26,7 +26,7 @@ namespace BudgetManager.Tests
         public void CreateCliente_valido_pasa()
         {
             var (ok, _) = Validar(new CreateClienteDtoValidator(),
-                new CreateClienteDto { Nombre = "Ana", Contacto = "11-2222", Dni = "123" });
+                new CreateClienteDto { Nombre = "Ana", Contacto = "11-2222", Dni = "30111222" });
             ok.Should().BeTrue();
         }
 
@@ -35,6 +35,9 @@ namespace BudgetManager.Tests
         [InlineData("Ana", "", "1")]          // contacto vacio
         [InlineData("Ana", "c", "")]          // dni vacio
         [InlineData("Ana", "c", "123456789012345678901234567890123456789012345678901")] // dni >50
+        [InlineData("Ana", "c", "12abc")]     // dni con letras
+        [InlineData("Ana", "c", "123")]       // dni demasiado corto
+        [InlineData("Ana", "c", "123456789")] // dni demasiado largo
         public void CreateCliente_invalido_falla(string nombre, string contacto, string dni)
         {
             var (ok, errs) = Validar(new CreateClienteDtoValidator(),
@@ -48,13 +51,14 @@ namespace BudgetManager.Tests
         public void UpdateClienteDni_valido_pasa()
         {
             var (ok, _) = Validar(new UpdateClienteDniDtoValidator(),
-                new UpdateClienteDniDto { IdCliente = 1, NuevoDni = "999" });
+                new UpdateClienteDniDto { IdCliente = 1, NuevoDni = "30111223" });
             ok.Should().BeTrue();
         }
 
         [Theory]
         [InlineData(0, "9")]   // id invalido
         [InlineData(1, "")]    // dni vacio
+        [InlineData(1, "12abc")] // dni con letras
         public void UpdateClienteDni_invalido_falla(int id, string dni)
         {
             var (ok, errs) = Validar(new UpdateClienteDniDtoValidator(),
@@ -132,7 +136,7 @@ namespace BudgetManager.Tests
         {
             var dto = new CreatePresupuestoUnificadoDto
             {
-                Cliente = new CreateClienteDto { Nombre = "Ana", Contacto = "11", Dni = "123" },
+                Cliente = new CreateClienteDto { Nombre = "Ana", Contacto = "11", Dni = "30111222" },
                 Presupuesto = new CreatePresupuestoDto { Descripcion = "Corona", MontoTotal = 1000m, MesAviso = 6, ValidezDias = 15 }
             };
             var (ok, _) = Validar(new CreatePresupuestoUnificadoDtoValidator(), dto);

@@ -242,6 +242,39 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- Tarjeta del encabezado que se puede tocar (filtra el listado). -->
+        <Style x:Key="KpiCard" TargetType="Button">
+            <Setter Property="Background" Value="#ffffff"/>
+            <Setter Property="BorderThickness" Value="1,1,1,3"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="#f8fafc"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Indicador chico (pastilla) del encabezado: backup, alertas clínicas. -->
+        <Style x:Key="Pastilla" TargetType="Border">
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="12,5"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
     </Window.Resources>
 
     <Grid Margin="16">
@@ -263,52 +296,61 @@
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                 <Image Source="pack://application:,,,/Recursos/LogoDentiPlan.png" Width="52" Height="52" Margin="0,0,12,0" VerticalAlignment="Center"/>
                 <StackPanel Orientation="Vertical" VerticalAlignment="Center">
-                    <TextBlock Text="DentiPlan" FontSize="24" FontWeight="Bold" Foreground="#0f172a"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="DentiPlan" FontSize="24" FontWeight="Bold" Foreground="#0f172a" VerticalAlignment="Bottom"/>
+                        <TextBlock x:Name="lblFechaHoy" Text="" FontSize="15" FontWeight="SemiBold" Foreground="#0d9488" Margin="16,0,0,3" VerticalAlignment="Bottom"/>
+                    </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                        <TextBlock Text="creado por leonardo lazzaroni" FontSize="14" Foreground="#475569"/>
-                        <TextBlock x:Name="txtVersion" Text="" FontSize="14" Foreground="#475569" Margin="8,0,0,0"/>
+                        <TextBlock Text="creado por leonardo lazzaroni" FontSize="12" Foreground="#64748b"/>
+                        <TextBlock x:Name="txtVersion" Text="" FontSize="12" Foreground="#64748b" Margin="8,0,0,0"/>
                     </StackPanel>
                 </StackPanel>
             </StackPanel>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="btnBackup" Style="{StaticResource BtnSecondary}" Padding="16,8" FontSize="14" FontWeight="Bold" Height="40" Margin="0,0,12,0" Cursor="Hand" AutomationProperties.Name="Backup" Click="BtnBackup_Click">
-                    <Button.ContextMenu>
+                <!-- Estado del backup: verde (reciente), amarillo (más de 24 h), rojo (falló o nunca). Clic: menú de backup. -->
+                <Border x:Name="bdrBackupEstado" Style="{StaticResource Pastilla}" Background="#ecfdf5" BorderBrush="#6ee7b7"
+                        Cursor="Hand" MouseLeftButtonUp="BackupEstado_Click" AutomationProperties.Name="EstadoBackup">
+                    <Border.ContextMenu>
                         <ContextMenu x:Name="ctxMenuBackup">
+                            <MenuItem x:Name="menuUltimoBackup" Header="🕒 Último backup: —" IsEnabled="False"/>
+                            <MenuItem Header="🔄 Automático: al abrir, cada 4 horas y al cerrar" IsEnabled="False"/>
+                            <Separator/>
                             <MenuItem Header="💾 Generar Backup ahora (en carpeta de la app)" Click="MenuBackupAhora_Click"/>
                             <MenuItem Header="📤 Exportar Backup a... (USB / Drive / Carpeta)" Click="MenuExportarBackup_Click"/>
                             <MenuItem Header="📥 Restaurar desde Backup (.db)..." Click="MenuRestaurarBackup_Click"/>
                             <Separator/>
                             <MenuItem Header="📂 Abrir carpeta de Backups" Click="MenuAbrirCarpetaBackups_Click"/>
                         </ContextMenu>
-                    </Button.ContextMenu>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE72D;"/>
-                        <TextBlock Text="Backup ▾" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
+                    </Border.ContextMenu>
+                    <TextBlock x:Name="lblBackupEstado" Text="● Backup: —" FontSize="12" FontWeight="SemiBold" Foreground="#047857"/>
+                </Border>
+
                 <Button x:Name="btnReportesIngresos" Style="{StaticResource BtnSecondary}" Padding="16,8" FontSize="14" FontWeight="Bold" Height="40" Margin="0,0,12,0" Cursor="Hand" AutomationProperties.Name="ReportesIngresos" Click="BtnReportesIngresos_Click">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE9D2;"/>
                         <TextBlock Text="Reportes de Ingresos" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="btnEditarAranceles" Style="{StaticResource BtnSecondary}" Padding="16,8" FontSize="14" FontWeight="Bold" Height="40" Margin="0,0,10,0" Click="BtnEditarAranceles_Click">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE1D1;"/>
-                        <TextBlock Text="Editar Aranceles" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
-                <Button x:Name="btnConfigConsultorio" Style="{StaticResource BtnSecondary}" Padding="14,8" FontSize="14" FontWeight="Bold" Height="40" Margin="0,0,10,0" Click="BtnConfigConsultorio_Click" ToolTip="Configurar nombre, matrícula, contacto y logo del consultorio para los PDF">
+
+                <!-- Lo que se usa poco va agrupado: backup, aranceles y datos del consultorio. -->
+                <Button x:Name="btnHerramientas" Style="{StaticResource BtnSecondary}" Padding="16,8" FontSize="14" FontWeight="Bold" Height="40" Cursor="Hand" AutomationProperties.Name="Herramientas" Click="BtnHerramientas_Click">
+                    <Button.ContextMenu>
+                        <ContextMenu x:Name="ctxMenuHerramientas">
+                            <MenuItem Header="💾 Backup">
+                                <MenuItem Header="Generar Backup ahora" Click="MenuBackupAhora_Click"/>
+                                <MenuItem Header="Exportar Backup a... (USB / Drive / Carpeta)" Click="MenuExportarBackup_Click"/>
+                                <MenuItem Header="Restaurar desde Backup (.db)..." Click="MenuRestaurarBackup_Click"/>
+                                <Separator/>
+                                <MenuItem Header="Abrir carpeta de Backups" Click="MenuAbrirCarpetaBackups_Click"/>
+                            </MenuItem>
+                            <MenuItem Header="📋 Editar aranceles" Click="BtnEditarAranceles_Click"/>
+                            <MenuItem Header="🏥 Datos del consultorio (para los PDF)" Click="BtnConfigConsultorio_Click"/>
+                        </ContextMenu>
+                    </Button.ContextMenu>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE713;"/>
-                        <TextBlock Text="Consultorio" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
-                <Button x:Name="btnAlertasHeader" Style="{StaticResource BtnRed}" Padding="16,8" FontSize="14" FontWeight="Bold" Height="40" Visibility="Collapsed" Click="BtnVerAlertas_Click">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE7BA;"/>
-                        <TextBlock Text="Ver Alertas (0)" VerticalAlignment="Center"/>
+                        <TextBlock Text="Herramientas ▾" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -401,7 +443,7 @@
 
                                         <TextBlock Text="Monto Total ($):" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
                                         <!-- Utilizando TextBox con filtrado numérico para compatibilidad robusta en WPF -->
-                                        <TextBox x:Name="txtPresMonto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" TextChanged="TxtPresMonto_TextChanged" LostFocus="MontoTextBox_LostFocus" Margin="0,0,0,10"/>
+                                        <TextBox x:Name="txtPresMonto" Text="0,00" PreviewTextInput="DecimalTextBox_PreviewTextInput" TextChanged="TxtPresMonto_TextChanged" LostFocus="MontoTextBox_LostFocus" Margin="0,0,0,10"/>
 
                                         <TextBlock Text="Mes de Aviso de Cobro:" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
                                         <ComboBox x:Name="cmbPresMes" Margin="0,0,0,12"/>
@@ -433,7 +475,7 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Margin="2,0">
                                                 <TextBlock Text="Monto ($):" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
-                                                <TextBox x:Name="txtPagoSenaMonto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="26" FontSize="11"/>
+                                                <TextBox x:Name="txtPagoSenaMonto" Text="0,00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="26" FontSize="11"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Margin="4,0,0,0">
                                                 <TextBlock Text="Modalidad:" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
@@ -459,7 +501,7 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Margin="2,0">
                                                 <TextBlock Text="Monto ($):" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
-                                                <TextBox x:Name="txtPagoC1Monto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="26" FontSize="11"/>
+                                                <TextBox x:Name="txtPagoC1Monto" Text="0,00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="26" FontSize="11"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Margin="4,0,0,0">
                                                 <TextBlock Text="Modalidad:" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
@@ -485,7 +527,7 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Margin="2,0">
                                                 <TextBlock Text="Monto ($):" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
-                                                <TextBox x:Name="txtPagoC2Monto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="26" FontSize="11"/>
+                                                <TextBox x:Name="txtPagoC2Monto" Text="0,00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="26" FontSize="11"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Margin="4,0,0,0">
                                                 <TextBlock Text="Modalidad:" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
@@ -511,7 +553,7 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Margin="2,0">
                                                 <TextBlock Text="Monto ($):" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
-                                                <TextBox x:Name="txtPagoC3Monto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="26" FontSize="11"/>
+                                                <TextBox x:Name="txtPagoC3Monto" Text="0,00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Height="26" FontSize="11"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Margin="4,0,0,0">
                                                 <TextBlock Text="Modalidad:" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
@@ -726,7 +768,7 @@
                                                 <ColumnDefinition Width="105"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBox x:Name="txtEditPagoMonto" Text="0.00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Margin="0,0,6,0"/>
+                                            <TextBox x:Name="txtEditPagoMonto" Text="0,00" PreviewTextInput="DecimalTextBox_PreviewTextInput" LostFocus="MontoTextBox_LostFocus" Margin="0,0,6,0"/>
                                             <ComboBox Grid.Column="1" x:Name="cmbEditPagoModalidad" Height="30" FontSize="11" Margin="0,0,6,0">
                                                 <ComboBoxItem Content="Efectivo" IsSelected="True"/>
                                                 <ComboBoxItem Content="Transferencia"/>
@@ -867,7 +909,7 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- 0. DASHBOARD / RESUMEN RÁPIDO DEL MES -->
+                <!-- 0. TARJETAS DEL DÍA (se pueden tocar: filtran el listado; tocar de nuevo lo quita) -->
                 <Grid Grid.Row="0" Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -875,32 +917,75 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="10"/>
                         <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
-                    <Border Grid.Column="0" Background="#ffffff" BorderBrush="#10b981" BorderThickness="1,1,1,3" CornerRadius="8" Padding="12,8">
-                        <StackPanel>
-                            <TextBlock Text="COBRADO ESTE MES" FontSize="10" FontWeight="Bold" Foreground="#475569"/>
-                            <TextBlock x:Name="lblKpiCobradoMes" Text="$ 0,00" FontSize="18" FontWeight="Bold" Foreground="#059669" Margin="0,2,0,0"/>
-                        </StackPanel>
-                    </Border>
+                    <!-- Cobrado este mes: comparación con el mes anterior y barrita de 6 meses. Clic: Reportes. -->
+                    <Button Grid.Column="0" x:Name="cardCobrado" Style="{StaticResource KpiCard}" BorderBrush="#10b981"
+                            Click="CardCobrado_Click" ToolTip="Ver el reporte de ingresos" AutomationProperties.Name="TarjetaCobrado">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="COBRADO ESTE MES" FontSize="10" FontWeight="Bold" Foreground="#475569"/>
+                                <TextBlock x:Name="lblKpiCobradoMes" Text="$ 0,00" FontSize="18" FontWeight="Bold" Foreground="#059669" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="lblKpiCobradoVariacion" Text="" FontSize="11" FontWeight="SemiBold" Foreground="#475569" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" x:Name="pnlSparkline" Orientation="Horizontal" Height="30" VerticalAlignment="Bottom" Margin="8,0,0,2"/>
+                        </Grid>
+                    </Button>
 
-                    <Border Grid.Column="2" Background="#ffffff" BorderBrush="#ea580c" BorderThickness="1,1,1,3" CornerRadius="8" Padding="12,8">
+                    <!-- Saldo pendiente. Clic: solo presupuestos con saldo. -->
+                    <Button Grid.Column="2" x:Name="cardSaldo" Style="{StaticResource KpiCard}" BorderBrush="#ea580c"
+                            Click="CardSaldo_Click" ToolTip="Mostrar solo los presupuestos con saldo pendiente" AutomationProperties.Name="TarjetaSaldo">
                         <StackPanel>
                             <TextBlock Text="SALDO PENDIENTE TOTAL" FontSize="10" FontWeight="Bold" Foreground="#475569"/>
                             <TextBlock x:Name="lblKpiSaldoPendiente" Text="$ 0,00" FontSize="18" FontWeight="Bold" Foreground="#c2410c" Margin="0,2,0,0"/>
+                            <TextBlock x:Name="lblKpiSaldoDetalle" Text="" FontSize="11" Foreground="#475569" Margin="0,2,0,0"/>
                         </StackPanel>
-                    </Border>
+                    </Button>
 
-                    <Border Grid.Column="4" Background="#ffffff" BorderBrush="#0d9488" BorderThickness="1,1,1,3" CornerRadius="8" Padding="12,8">
+                    <!-- Para cobrar: pagos atrasados y lo que vence esta semana. Clic: pacientes atrasados. -->
+                    <Button Grid.Column="4" x:Name="cardParaCobrar" Style="{StaticResource KpiCard}" BorderBrush="#dc2626"
+                            Click="CardParaCobrar_Click" ToolTip="Mostrar solo los pacientes con pagos atrasados" AutomationProperties.Name="TarjetaParaCobrar">
                         <StackPanel>
-                            <TextBlock Text="PRESUPUESTOS (ACTIVOS / SALDADOS)" FontSize="10" FontWeight="Bold" Foreground="#475569"/>
-                            <TextBlock x:Name="lblKpiPresupuestos" Text="0 activos · 0 saldados" FontSize="15" FontWeight="Bold" Foreground="#0f172a" Margin="0,4,0,0"/>
+                            <TextBlock Text="PARA COBRAR (ATRASADO)" FontSize="10" FontWeight="Bold" Foreground="#475569"/>
+                            <TextBlock x:Name="lblKpiAtrasado" Text="$ 0,00" FontSize="18" FontWeight="Bold" Foreground="#b91c1c" Margin="0,2,0,0"/>
+                            <TextBlock x:Name="lblKpiAtrasadoDetalle" Text="" FontSize="11" Foreground="#475569" Margin="0,2,0,0"/>
+                            <TextBlock x:Name="lblKpiSemana" Text="" FontSize="11" FontWeight="SemiBold" Foreground="#b45309" Margin="0,1,0,0"
+                                       Cursor="Hand" MouseLeftButtonUp="LblKpiSemana_Click" ToolTip="Mostrar las cuotas que vencen esta semana"/>
                         </StackPanel>
-                    </Border>
+                    </Button>
+
+                    <!-- Presupuestos. Clic: los vencidos sin aceptar. -->
+                    <Button Grid.Column="6" x:Name="cardPresupuestos" Style="{StaticResource KpiCard}" BorderBrush="#0d9488"
+                            Click="CardPresupuestos_Click" ToolTip="Mostrar los presupuestos vencidos sin aceptar" AutomationProperties.Name="TarjetaPresupuestos">
+                        <StackPanel>
+                            <TextBlock Text="PRESUPUESTOS" FontSize="10" FontWeight="Bold" Foreground="#475569"/>
+                            <TextBlock x:Name="lblKpiPresupuestos" Text="0 activos · 0 saldados" FontSize="15" FontWeight="Bold" Foreground="#0f172a" Margin="0,4,0,0"/>
+                            <TextBlock x:Name="lblKpiVencidos" Text="" FontSize="11" Foreground="#475569" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </Button>
                 </Grid>
 
-                <!-- 1. DEUDORES AGRUPADOS POR MES (Expanders por mes, mes actual abierto) -->
-                <GroupBox Grid.Row="1" x:Name="grpAlertas" Header="Deudores por Mes" Margin="0,0,0,12" Visibility="Collapsed" BorderBrush="#ea580c" BorderThickness="1">
+                <!-- 1. PAGOS ATRASADOS: franja de una línea; el detalle por mes se abre a pedido -->
+                <StackPanel Grid.Row="1">
+                <Border x:Name="bdrFranjaDeudores" Visibility="Collapsed" Background="#fff7ed" BorderBrush="#fb923c" BorderThickness="1"
+                        CornerRadius="8" Padding="12,6" Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="lblFranjaDeudores" Text="" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="13" Foreground="#9a3412"/>
+                        <Button Grid.Column="1" x:Name="btnFranjaDeudores" Content="Ver detalle ▾" Style="{StaticResource BtnSecondary}"
+                                Padding="12,4" FontSize="12" Click="BtnFranjaDeudores_Click" AutomationProperties.Name="VerDetalleDeudores"/>
+                    </Grid>
+                </Border>
+                <GroupBox x:Name="grpAlertas" Header="Deudores por Mes" Margin="0,0,0,12" Visibility="Collapsed" BorderBrush="#ea580c" BorderThickness="1">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -1005,13 +1090,23 @@
                         </ScrollViewer>
 
                         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-                            <Button Content="Entendido / Ocultar" Style="{StaticResource BtnSecondary}" Click="BtnAceptarAlerta_Click" Width="150"/>
+                            <Button Content="Ocultar detalle ▴" Style="{StaticResource BtnSecondary}" Click="BtnAceptarAlerta_Click" Width="150"/>
                         </StackPanel>
                     </Grid>
                 </GroupBox>
+                </StackPanel>
 
-                <!-- 2. BÚSQUEDA Y FILTRADO -->
-                <Border Grid.Row="2" Background="#ffffff" CornerRadius="8" Padding="12" Margin="0,0,0,12" BorderBrush="#cbd5e1" BorderThickness="1">
+                <!-- 2. BÚSQUEDA Y FILTRADO (con aviso del filtro de tarjeta activo) -->
+                <StackPanel Grid.Row="2">
+                <Border x:Name="bdrFiltroRapido" Visibility="Collapsed" Background="#f0fdfa" BorderBrush="#5eead4" BorderThickness="1"
+                        CornerRadius="8" Padding="12,4" Margin="0,0,0,8" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="lblFiltroRapido" Text="" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#0f766e"/>
+                        <Button Content="✕ Quitar filtro" Style="{StaticResource BtnSecondary}" Padding="10,2" FontSize="11" Margin="12,0,0,0"
+                                Click="BtnQuitarFiltroRapido_Click" AutomationProperties.Name="QuitarFiltro"/>
+                    </StackPanel>
+                </Border>
+                <Border Background="#ffffff" CornerRadius="8" Padding="12" Margin="0,0,0,12" BorderBrush="#cbd5e1" BorderThickness="1">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -1041,6 +1136,7 @@
                         </StackPanel>
                     </Grid>
                 </Border>
+                </StackPanel>
 
                 <!-- 3. LISTADO PRINCIPAL DE PRESUPUESTOS Y BARRA DE PAGINACIÓN -->
                 <GroupBox Grid.Row="3" Header="LISTADO GENERAL DE PRESUPUESTOS">
@@ -1123,7 +1219,7 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
-                                <DataGridTextColumn Header="Saldo Restante" Binding="{Binding SaldoRestante, StringFormat={}{0:C2}}" Width="110" IsReadOnly="True">
+                                <DataGridTextColumn Header="Saldo Restante" Binding="{Binding SaldoRestanteTexto}" SortMemberPath="SaldoRestante" Width="130" IsReadOnly="True">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="TextAlignment" Value="Right"/>

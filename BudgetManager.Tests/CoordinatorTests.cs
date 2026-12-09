@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using BudgetManager.Controllers.Interfaces;
 using BudgetManager.Coordinadores;
 using BudgetManager.Models.DTOs;
+using BudgetManager.Services;
 using FluentAssertions;
 using Xunit;
 
@@ -111,6 +112,10 @@ namespace BudgetManager.Tests
             => Task.FromResult(OperationResult<IEnumerable<AnotacionDto>>.Ok(Notas));
         public Task<OperationResult<int>> AgregarAnotacionAsync(CreateAnotacionDto dto)
         { AgregarLlamado = true; return Task.FromResult(OperationResult<int>.Ok(1, "nota ok")); }
+        public Task<OperationResult<bool>> EditarAnotacionAsync(UpdateAnotacionDto dto)
+            => Task.FromResult(OperationResult<bool>.Ok(true, "nota editada"));
+        public Task<OperationResult<bool>> EliminarAnotacionAsync(int id)
+            => Task.FromResult(OperationResult<bool>.Ok(true, "nota borrada"));
     }
 
     // ---- Stub de vista (registra llamadas) ----
@@ -129,9 +134,11 @@ namespace BudgetManager.Tests
         public CreatePresupuestoUnificadoDto DatoAltaDevuelto = new CreatePresupuestoUnificadoDto();
 
         public void MostrarListado(PagedResult<PresupuestoDetalleDto> paged) => UltimoListado = paged;
+        public bool AlertasDescartadasUltima;
         public void MostrarAlertas(IEnumerable<GrupoDeudorMes> grupos, bool a)
         {
             AlertasMostradas++;
+            AlertasDescartadasUltima = a;
             UltimosGruposMostrados = grupos?.ToList();
         }
         public void MostrarResumenDashboard(ResumenDashboardDto resumen) => UltimoResumenDashboard = resumen;
@@ -140,6 +147,9 @@ namespace BudgetManager.Tests
         public void CargarMesesAlta() { }
         public void ConectarAutocompletadoTratamientos() { }
         public CreatePresupuestoUnificadoDto LeerDatosAlta() => DatoAltaDevuelto;
+        public FiltroRapido UltimoFiltroRapido = FiltroRapido.Ninguno;
+        public void MostrarFiltroRapido(FiltroRapido filtro) => UltimoFiltroRapido = filtro;
+
         public void AutocompletarClienteExistente(ClienteDto? cliente)
         {
             VecesAutocompletarCliente++;

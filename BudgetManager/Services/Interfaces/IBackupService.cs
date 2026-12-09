@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using BudgetManager.Models.DTOs;
 
@@ -12,6 +13,15 @@ namespace BudgetManager.Services.Interfaces
         /// para que la carpeta no crezca sin limite.
         /// </summary>
         Task<OperationResult<bool>> BackupNowAsync();
+
+        /// <summary>
+        /// Backup automático: genera uno solo si nunca hubo backup o si el último tiene más de
+        /// <paramref name="intervalo"/>. Ok(true) = lo generó, Ok(false) = no hacía falta.
+        /// </summary>
+        Task<OperationResult<bool>> BackupAutomaticoSiCorrespondeAsync(TimeSpan intervalo);
+
+        /// <summary>Fecha del backup más reciente, o null si todavía no hay ninguno.</summary>
+        DateTime? ObtenerFechaUltimoBackup();
 
         /// <summary>
         /// Calcula la ruta destino del backup (.db) en la carpeta Backups/, con timestamp.

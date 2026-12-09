@@ -54,11 +54,22 @@ namespace BudgetManager
             if (cmbReporteAnio != null)
             {
                 cmbReporteAnio.Items.Clear();
-                int anioActual = DateTime.Now.Year;
-                for (int a = anioActual - 3; a <= anioActual + 1; a++)
-                    cmbReporteAnio.Items.Add(a.ToString());
-                cmbReporteAnio.SelectedIndex = cmbReporteAnio.Items.Count - 3; // año actual
+                var (anios, indiceActual) = AniosParaCombo(DateTime.Now.Year);
+                foreach (var a in anios) cmbReporteAnio.Items.Add(a);
+                cmbReporteAnio.SelectedIndex = indiceActual;
             }
+        }
+
+        /// <summary>
+        /// Años del combo (3 anteriores, el actual y el siguiente) y la posición del año actual.
+        /// Antes se elegía Items.Count - 3, que es el año ANTERIOR: el reporte abría vacío.
+        /// </summary>
+        public static (List<string> anios, int indiceActual) AniosParaCombo(int anioActual)
+        {
+            var anios = new List<string>();
+            for (int a = anioActual - 3; a <= anioActual + 1; a++)
+                anios.Add(a.ToString());
+            return (anios, anios.IndexOf(anioActual.ToString()));
         }
 
         private void BtnGenerarReporte_Click(object sender, RoutedEventArgs e)

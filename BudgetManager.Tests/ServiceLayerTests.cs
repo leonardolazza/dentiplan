@@ -93,6 +93,21 @@ namespace BudgetManager.Tests
         public Task<PagedResult<Anotacion>> GetPagedByClienteIdAsync(int id, int p, int s, BudgetDbContext? context = null) => Task.FromResult(new PagedResult<Anotacion>(_data, _data.Count, p, s));
         public Task<int> InsertAsync(Anotacion a, BudgetDbContext? context = null) { _data.Add(a); return Task.FromResult(1); }
         public Task<int> SoftDeleteByClienteIdAsync(int id, BudgetDbContext? context = null) => Task.FromResult(1);
+        public Task<int> UpdateAsync(Anotacion a, BudgetDbContext? context = null)
+        {
+            var existente = _data.FirstOrDefault(x => x.Id == a.Id && x.Activo);
+            if (existente == null) return Task.FromResult(0);
+            existente.Texto = a.Texto; existente.Tipo = a.Tipo;
+            existente.FechaModificacion = a.FechaModificacion;
+            return Task.FromResult(1);
+        }
+        public Task<int> SoftDeleteAsync(int id, BudgetDbContext? context = null)
+        {
+            var existente = _data.FirstOrDefault(x => x.Id == id && x.Activo);
+            if (existente == null) return Task.FromResult(0);
+            existente.Activo = false;
+            return Task.FromResult(1);
+        }
     }
 
     internal class CuotaRepoStub : ICuotaRepository

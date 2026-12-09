@@ -5,6 +5,9 @@ using BudgetManager.Models.DTOs;
 
 namespace BudgetManager.Helpers
 {
+    /// <summary>Semáforo de los indicadores del encabezado.</summary>
+    public enum EstadoIndicador { Ok, Atencion, Problema }
+
     /// <summary>
     /// Utilidades puras de UI que no dependen de estado de instancia.
     /// Extraídas de MainWindow para desacoplar lógica reutilizable del code-behind.
@@ -170,6 +173,47 @@ namespace BudgetManager.Helpers
             }
 
             return (false, 0m, desc);
+        }
+
+        /// <summary>
+        /// Fechas sugeridas del plan de pagos: la seña hoy y cada cuota el mismo día de los
+        /// meses siguientes (8/12 -> 8/1, 8/2, 8/3). Antes se sumaban 30/60/90 días y el día
+        /// de vencimiento se corría. AddMonths ajusta solo los fines de mes (31/1 -> 28/2).
+        /// </summary>
+        /// <summary>
+        /// Texto corto para el indicador del último backup: "nunca", "hoy 14:30", "ayer 18:02"
+        /// o "05/12/2026 09:15".
+        /// </summary>
+        public static string TextoUltimoBackup(DateTime? ultimo, DateTime ahora)
+        {
+            if (ultimo == null) return "nunca";
+            var u = ultimo.Value;
+            if (u.Date == ahora.Date) return $"hoy {u:HH:mm}";
+            if (u.Date == ahora.Date.AddDays(-1)) return $"ayer {u:HH:mm}";
+            return u.ToString("dd/MM/yyyy HH:mm");
+        }
+
+        /// <summary>
+        /// Color del indicador de backup: Ok si el último tiene menos de 24 h, Atención si es más
+        /// viejo, Problema si nunca se hizo o si el último intento automático falló.
+        /// </summary>
+        public static EstadoIndicador EstadoBackup(DateTime? ultimo, DateTime ahora, bool ultimoIntentoFallo)
+        {
+            if (ultimoIntentoFallo || ultimo == null) return EstadoIndicador.Problema;
+            return ahora - ultimo.Value <= TimeSpan.FromHours(24) ? EstadoIndicador.Ok : EstadoIndicador.Atencion;
+        }
+
+        /// <summary>Fecha para el saludo del encabezado: "Martes 8 de diciembre de 2026".</summary>
+        public static string TextoFechaLarga(DateTime fecha)
+        {
+            var texto = fecha.ToString("dddd d 'de' MMMM 'de' yyyy", new System.Globalization.CultureInfo("es-AR"));
+            return texto.Length == 0 ? texto : char.ToUpper(texto[0]) + texto.Substring(1);
+        }
+
+        public static DateTime[] CalcularVencimientosPlan(DateTime desde)
+        {
+            var d = desde.Date;
+            return new[] { d, d.AddMonths(1), d.AddMonths(2), d.AddMonths(3) };
         }
     }
 }

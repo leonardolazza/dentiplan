@@ -1,4 +1,5 @@
 using FluentValidation;
+using BudgetManager.Helpers;
 using BudgetManager.Models.DTOs;
 
 namespace BudgetManager.Models.Validators
@@ -17,7 +18,7 @@ namespace BudgetManager.Models.Validators
 
             RuleFor(x => x.Dni)
                 .NotEmpty().WithMessage("El DNI del cliente es obligatorio.")
-                .MaximumLength(50).WithMessage("El DNI no puede exceder los 50 caracteres.");
+                .Matches(DniHelper.PatronDni).WithMessage(DniHelper.MensajeDniInvalido);
         }
     }
 
@@ -30,7 +31,7 @@ namespace BudgetManager.Models.Validators
 
             RuleFor(x => x.NuevoDni)
                 .NotEmpty().WithMessage("El DNI no puede estar vacío.")
-                .MaximumLength(50).WithMessage("El DNI no puede exceder los 50 caracteres.");
+                .Matches(DniHelper.PatronDni).WithMessage(DniHelper.MensajeDniInvalido);
         }
     }
 }

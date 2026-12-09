@@ -52,7 +52,7 @@ namespace BudgetManager.Models.Validators
 
             RuleFor(x => x.NuevoDni)
                 .NotEmpty().WithMessage("El DNI del cliente no puede estar vacío.")
-                .MaximumLength(50).WithMessage("El DNI no puede exceder los 50 caracteres.")
+                .Matches(Helpers.DniHelper.PatronDni).WithMessage(Helpers.DniHelper.MensajeDniInvalido)
                 .When(x => x.NuevoDni != null);
         }
     }

@@ -8,5 +8,7 @@ namespace BudgetManager.Services.Interfaces
     {
         Task<IEnumerable<AnotacionDto>> GetByClienteIdAsync(int clienteId);
         Task<int> AgregarAnotacionAsync(CreateAnotacionDto dto);
+        Task EditarAnotacionAsync(UpdateAnotacionDto dto);
+        Task EliminarAnotacionAsync(int id);
     }
 }

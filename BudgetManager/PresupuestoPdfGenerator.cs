@@ -27,48 +27,203 @@ namespace BudgetManager
             int validezDias,
             string descripcion,
             decimal montoTotal,
-            IEnumerable<CuotaDto> cuotas)
+            IEnumerable<CuotaDto> cuotas,
+            string? clienteDni = null,
+            int? numeroPresupuesto = null,
+            DateTime? fechaEmision = null)
         {
             var culture = CultureInfo.CreateSpecificCulture("es-AR");
+            var emision = (fechaEmision ?? DateTime.Today).Date;
 
             using (var document = new PdfDocument())
             {
                 document.Info.Title = "Presupuesto odontológico";
-                document.Info.Author = "Gestor de Presupuestos";
+                document.Info.Author = "DentiPlan";
 
-                var builder = new PdfBuilder(document, culture);
+                string subtitulo = numeroPresupuesto.HasValue
+                    ? $"Presupuesto odontológico N° {numeroPresupuesto.Value}"
+                    : "Presupuesto odontológico";
+                var builder = new PdfBuilder(document, culture, "PRESUPUESTO", subtitulo);
 
-                // ---- Resumen del proyecto ----
-                builder.DrawSectionTitle("Resumen del proyecto");
-                builder.DrawFieldTable(new List<(string, string)>
+                // ---- Datos del paciente (el estado interno no va: el paciente no lo necesita) ----
+                builder.DrawSectionTitle("Datos del paciente");
+                var datos = new List<(string, string)> { ("Paciente", clienteNombre) };
+                if (!string.IsNullOrWhiteSpace(clienteDni)) datos.Add(("DNI", clienteDni!));
+                if (!string.IsNullOrWhiteSpace(clienteContacto)) datos.Add(("Contacto", clienteContacto));
+                if (!string.IsNullOrWhiteSpace(doctor)) datos.Add(("Profesional", doctor));
+                datos.Add(("Validez", TextoValidez(emision, validezDias)));
+                builder.DrawFieldTable(datos);
+
+                // ---- Prestaciones: una fila por prestación con su importe ----
+                var (prestaciones, observaciones) = ParsearPrestaciones(descripcion);
+                builder.DrawSectionTitle("Prestaciones");
+                if (prestaciones.Count > 0)
                 {
-                    ("Paciente", clienteNombre),
-                    ("Contacto", clienteContacto),
-                    ("Tratamiento", tratamiento),
-                    ("Profesional", doctor),
-                    ("Estado", estado),
-                    ("Validez", $"{validezDias} días")
-                });
+                    double ancho = builder.ContentWidth;
+                    builder.DrawGenericTable(
+                        new[] { "Código", "Prestación", "Importe" },
+                        new[] { 58, ancho - 58 - 105, 105 },
+                        prestaciones.Select(p => new[]
+                        {
+                            p.codigo ?? "",
+                            p.nombre,
+                            p.importe.HasValue ? p.importe.Value.ToString("C2", culture) : ""
+                        }).ToList(),
+                        new[] { false, false, true },
+                        cerrarConEspacio: false);
+                    builder.DrawFilaTotal("TOTAL DEL PRESUPUESTO", montoTotal.ToString("C2", culture));
+                }
+                else
+                {
+                    // Descripción libre (sin el formato del catálogo): se muestra tal cual.
+                    builder.DrawWrappedText(
+                        string.IsNullOrWhiteSpace(descripcion) ? "(sin descripción)" : descripcion.Trim(),
+                        builder.FontValue);
+                    builder.DrawFilaTotal("TOTAL DEL PRESUPUESTO", montoTotal.ToString("C2", culture));
+                }
 
-                // ---- Descripción del trabajo ----
-                builder.DrawSectionTitle("Descripción del trabajo");
-                builder.DrawWrappedText(
-                    string.IsNullOrWhiteSpace(descripcion) ? "(sin descripción)" : descripcion,
-                    builder.FontValue);
+                if (!string.IsNullOrWhiteSpace(observaciones))
+                {
+                    builder.DrawSectionTitle("Observaciones");
+                    builder.DrawWrappedText(observaciones, builder.FontValue);
+                }
 
-                // ---- Plan de pagos ----
-                builder.DrawSectionTitle("Plan de pagos");
-                builder.DrawCuotasTable(cuotas, montoTotal);
+                // ---- Plan de pagos (solo cuotas con monto) ----
+                var cuotasConMonto = (cuotas ?? Array.Empty<CuotaDto>()).Where(c => c.Monto > 0).ToList();
+                if (cuotasConMonto.Count > 0)
+                {
+                    builder.DrawSectionTitle("Plan de pagos");
+                    builder.DrawCuotasTable(cuotasConMonto, montoTotal);
+                }
 
-                // ---- Cuadro de seguimiento de pagos (se completa a mano) ----
-                builder.DrawSeguimientoPagos(montoTotal, 9);
-
-                // ---- Conformidad, autorización y firmas ----
+                // ---- Conformidad y firmas: en la misma hoja que el presupuesto ----
                 builder.DrawConformityAndSignatures();
+
+                // ---- Anexo: cuadro de seguimiento para completar a mano, en hoja aparte ----
+                builder.NewPage();
+                builder.DrawSeguimientoPagos(montoTotal, 16);
 
                 builder.FinalizeLastPage();
                 document.Save(filePath);
             }
+        }
+
+        /// <summary>"08/12/2026 · válido hasta el 23/12/2026 (15 días)".</summary>
+        public static string TextoValidez(DateTime emision, int validezDias)
+        {
+            int dias = validezDias > 0 ? validezDias : 15;
+            return $"Emitido el {emision:dd/MM/yyyy} · válido hasta el {emision.AddDays(dias):dd/MM/yyyy} ({dias} días)";
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex _regexPrestacion = new(
+            @"^\s*[•\-\*]?\s*(?:(?<codigo>\d{1,2}\.\d{2})\s*-\s*)?(?<nombre>.+?)\s*\((?<importe>[\d\.]+,\d{2})\)\s*$");
+
+        /// <summary>
+        /// Separa la descripción del presupuesto en prestaciones ("• 03.02 - Nombre (235.084,00)",
+        /// el formato que arma "+ Sumar") y observaciones (cualquier otra línea escrita a mano).
+        /// </summary>
+        public static (List<(string? codigo, string nombre, decimal? importe)> prestaciones, string observaciones)
+            ParsearPrestaciones(string? descripcion)
+        {
+            var prestaciones = new List<(string?, string, decimal?)>();
+            var otras = new List<string>();
+            var esAr = CultureInfo.CreateSpecificCulture("es-AR");
+
+            foreach (var linea in (descripcion ?? "").Replace("\r", "").Split('\n'))
+            {
+                if (string.IsNullOrWhiteSpace(linea)) continue;
+                var m = _regexPrestacion.Match(linea);
+                if (m.Success && decimal.TryParse(m.Groups["importe"].Value, NumberStyles.Number, esAr, out var importe))
+                {
+                    string? codigo = m.Groups["codigo"].Success ? m.Groups["codigo"].Value : null;
+                    prestaciones.Add((codigo, m.Groups["nombre"].Value.Trim(), importe));
+                }
+                else
+                {
+                    otras.Add(linea.Trim());
+                }
+            }
+            return (prestaciones, string.Join("\n", otras));
+        }
+
+        /// <summary>
+        /// Concepto corto de un pago: "Tratamiento multirradicular (dos conductos) y 1 prestación más".
+        /// </summary>
+        public static string ConceptoDePago(int presupuestoId, string? descripcion, string? tratamientoRespaldo)
+        {
+            var (prestaciones, observaciones) = ParsearPrestaciones(descripcion);
+            string detalle;
+            if (prestaciones.Count > 0)
+            {
+                detalle = prestaciones[0].nombre;
+                int resto = prestaciones.Count - 1;
+                if (resto == 1) detalle += " y 1 prestación más";
+                else if (resto > 1) detalle += $" y {resto} prestaciones más";
+            }
+            else
+            {
+                string primera = (observaciones.Split('\n').FirstOrDefault() ?? "").Trim();
+                detalle = !string.IsNullOrWhiteSpace(primera) ? primera
+                        : (string.IsNullOrWhiteSpace(tratamientoRespaldo) ? "tratamiento odontológico" : tratamientoRespaldo!.Trim());
+                if (detalle.Length > 90) detalle = detalle.Substring(0, 90).TrimEnd() + "…";
+            }
+            return $"Pago a cuenta del presupuesto N° {presupuestoId}: {detalle}";
+        }
+
+        // ---------------- Monto en letras (para el recibo) ----------------
+
+        private static readonly string[] _unidades =
+        {
+            "cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve",
+            "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve",
+            "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve"
+        };
+        private static readonly string[] _decenas = { "", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa" };
+        private static readonly string[] _centenas = { "", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos", "setecientos", "ochocientos", "novecientos" };
+
+        private static string MenorDeMil(int n)
+        {
+            if (n == 0) return "";
+            if (n == 100) return "cien";
+            var partes = new List<string>();
+            if (n / 100 > 0) partes.Add(_centenas[n / 100]);
+            int r = n % 100;
+            if (r > 0)
+                partes.Add(r < 30 ? _unidades[r] : _decenas[r / 10] + (r % 10 > 0 ? " y " + _unidades[r % 10] : ""));
+            return string.Join(" ", partes);
+        }
+
+        /// <summary>Delante de "mil" o "millones": "uno" pasa a "un" y "veintiuno" a "veintiún".</summary>
+        private static string Apocopar(string s)
+        {
+            if (s.EndsWith("veintiuno")) return s.Substring(0, s.Length - "veintiuno".Length) + "veintiún";
+            if (s.EndsWith("uno")) return s.Substring(0, s.Length - 3) + "un";
+            return s;
+        }
+
+        private static string EnteroEnLetras(long n)
+        {
+            if (n == 0) return "cero";
+            var partes = new List<string>();
+            long millones = n / 1_000_000;
+            int miles = (int)(n / 1000 % 1000);
+            int resto = (int)(n % 1000);
+            if (millones == 1) partes.Add("un millón");
+            else if (millones > 1) partes.Add(Apocopar(EnteroEnLetras(millones)) + " millones");
+            if (miles == 1) partes.Add("mil");
+            else if (miles > 1) partes.Add(Apocopar(MenorDeMil(miles)) + " mil");
+            if (resto > 0) partes.Add(MenorDeMil(resto));
+            return string.Join(" ", partes);
+        }
+
+        /// <summary>"Son pesos ciento veintiún mil setecientos once con 20/100".</summary>
+        public static string MontoEnLetras(decimal monto)
+        {
+            decimal abs = Math.Abs(monto);
+            long entero = (long)Math.Floor(abs);
+            int centavos = (int)Math.Round((abs - entero) * 100m, MidpointRounding.AwayFromZero);
+            if (centavos == 100) { entero++; centavos = 0; }
+            return $"Son pesos {EnteroEnLetras(entero)} con {centavos:00}/100";
         }
 
         /// <summary>
@@ -81,7 +236,8 @@ namespace BudgetManager
             string clienteContacto,
             IEnumerable<PresupuestoDetalleDto> presupuestos,
             IEnumerable<AnotacionDto> anotaciones,
-            IEnumerable<PagoDto> pagos)
+            IEnumerable<PagoDto> pagos,
+            string? clienteDni = null)
         {
             var culture = CultureInfo.CreateSpecificCulture("es-AR");
 
@@ -90,81 +246,77 @@ namespace BudgetManager
                 document.Info.Title = "Historia del paciente";
                 document.Info.Author = "Gestor de Presupuestos";
 
-                var builder = new PdfBuilder(document, culture, "HISTORIA CLÍNICA", "Historia del paciente");
+                var builder = new PdfBuilder(document, culture, "HISTORIA DEL PACIENTE", "Presupuestos, pagos y anotaciones");
+                double ancho = builder.ContentWidth;
+
+                var presus = (presupuestos ?? Array.Empty<PresupuestoDetalleDto>())
+                    .OrderByDescending(p => p.FechaCreacion).ThenByDescending(p => p.Id).ToList();
+                var notas = (anotaciones ?? Array.Empty<AnotacionDto>()).ToList();
+                var ps = (pagos ?? Array.Empty<PagoDto>())
+                    .OrderByDescending(p => p.FechaPago).ThenByDescending(p => p.Id).ToList();
 
                 // ---- Datos del paciente ----
                 builder.DrawSectionTitle("Datos del paciente");
-                builder.DrawFieldTable(new List<(string, string)>
+                var datos = new List<(string, string)> { ("Paciente", clienteNombre) };
+                if (!string.IsNullOrWhiteSpace(clienteDni)) datos.Add(("DNI", clienteDni!));
+                datos.Add(("Contacto", string.IsNullOrWhiteSpace(clienteContacto) ? "—" : clienteContacto));
+                builder.DrawFieldTable(datos);
+
+                // ---- Resumen de cuenta ----
+                var resumen = ResumenCuenta(presus);
+                builder.DrawSectionTitle("Resumen de cuenta");
+                var cajas = new List<(string, string, bool)>
                 {
-                    ("Paciente", clienteNombre),
-                    ("Contacto", clienteContacto),
-                    ("Generado", DateTime.Now.ToString("dd/MM/yyyy HH:mm"))
-                });
+                    ("Total presupuestado", resumen.total.ToString("C2", culture), false),
+                    ("Total abonado", resumen.pagado.ToString("C2", culture), false),
+                    ("Saldo pendiente", resumen.pendiente.ToString("C2", culture), resumen.pendiente > 0),
+                };
+                if (resumen.aFavor > 0)
+                    cajas.Add(("Saldo a favor", resumen.aFavor.ToString("C2", culture), false));
+                builder.DrawResumenCajas(cajas);
 
                 // ---- Presupuestos ----
                 builder.DrawSectionTitle("Presupuestos");
-                var presus = (presupuestos ?? Array.Empty<PresupuestoDetalleDto>()).ToList();
-                double[] colWPresu = { 45, 150, 88, 84, 84, 95 };
-                var rowsPresu = new List<string[]>();
-                foreach (var p in presus)
-                {
-                    rowsPresu.Add(FilaPresupuesto(p, culture));
-                }
+                double[] colWPresu = { 34, 62, ancho - 34 - 62 - 3 * 80, 80, 80, 80 };
                 builder.DrawGenericTable(
-                    new[] { "ID", "Descripción", "Total", "Pagado", "Saldo pend.", "Saldo a favor" },
-                    colWPresu, rowsPresu,
-                    new[] { false, false, true, true, true, true });
-
-                // ---- Anotaciones ----
-                builder.DrawSectionTitle("Anotaciones / Historial");
-                var notas = (anotaciones ?? Array.Empty<AnotacionDto>()).ToList();
-                double[] colWNotas = { 110, 495 - 110 };
-                var rowsNotas = new List<string[]>();
-                foreach (var a in notas)
-                {
-                    rowsNotas.Add(new[]
-                    {
-                        a.FechaRegistro.ToString("dd/MM/yyyy"),
-                        a.Texto ?? ""
-                    });
-                }
-                builder.DrawGenericTable(
-                    new[] { "Fecha", "Anotación" },
-                    colWNotas, rowsNotas,
-                    new[] { false, false });
+                    new[] { "N°", "Fecha", "Descripción", "Total", "Pagado", "Saldo" },
+                    colWPresu,
+                    presus.Select(p => FilaPresupuesto(p, culture)).ToList(),
+                    new[] { false, false, false, true, true, true },
+                    "El paciente no tiene presupuestos activos.");
 
                 // ---- Pagos ----
                 builder.DrawSectionTitle("Pagos registrados");
-                var ps = (pagos ?? Array.Empty<PagoDto>()).ToList();
-                double[] colWPagos = { 100, 140, 495 - 100 - 140 - 130, 130 };
-                var rowsPagos = new List<string[]>();
-                decimal totalPagos = 0m;
-                foreach (var pg in ps)
-                {
-                    totalPagos += pg.MontoPagado;
-                    rowsPagos.Add(new[]
+                var descPorPresupuesto = presus.ToDictionary(p => p.Id, p => p.Descripcion ?? "");
+                double[] colWPagos = { 70, ancho - 70 - 95 - 95, 95, 95 };
+                builder.DrawGenericTable(
+                    new[] { "Fecha", "Presupuesto", "Modalidad", "Monto" },
+                    colWPagos,
+                    ps.Select(pg => new[]
                     {
                         pg.FechaPago.ToString("dd/MM/yyyy"),
-                        "Pago #" + pg.Id,
+                        DetallePresupuestoDePago(pg.IdPresupuesto, descPorPresupuesto),
                         string.IsNullOrEmpty(pg.Modalidad) ? "Efectivo" : pg.Modalidad,
                         pg.MontoPagado.ToString("C2", culture)
-                    });
-                }
-                builder.DrawGenericTable(
-                    new[] { "Fecha", "Detalle", "Modalidad", "Monto" },
-                    colWPagos, rowsPagos,
-                    new[] { false, false, false, true });
+                    }).ToList(),
+                    new[] { false, false, false, true },
+                    "No hay pagos registrados.");
 
-                // Total de pagos
-                if (ps.Count > 0)
-                {
-                    builder.DrawSectionTitle("Resumen de pagos");
-                    builder.DrawFieldTable(new List<(string, string)>
+                // ---- Anotaciones ----
+                builder.DrawSectionTitle("Anotaciones");
+                double[] colWNotas = { 70, 90, ancho - 70 - 90 };
+                builder.DrawGenericTable(
+                    new[] { "Fecha", "Tipo", "Anotación" },
+                    colWNotas,
+                    notas.Select(a => new[]
                     {
-                        ("Cantidad de pagos", ps.Count.ToString()),
-                        ("Total abonado", totalPagos.ToString("C2", culture))
-                    });
-                }
+                        a.FechaRegistro.ToString("dd/MM/yyyy"),
+                        Models.Entities.TiposAnotacion.Normalizar(a.Tipo),
+                        a.Texto.Trim() +
+                            (a.FechaModificacion.HasValue ? $" (editada {a.FechaModificacion.Value:dd/MM/yyyy})" : "")
+                    }).ToList(),
+                    new[] { false, false, false },
+                    "No hay anotaciones.");
 
                 builder.FinalizeLastPage();
                 document.Save(filePath);
@@ -181,31 +333,48 @@ namespace BudgetManager
             int presupuestoId,
             string tratamiento,
             PagoDto pago,
-            decimal saldoPendienteRestante)
+            decimal saldoPendienteRestante,
+            string? clienteDni = null,
+            string? descripcionPresupuesto = null,
+            decimal? totalPresupuesto = null,
+            decimal? totalAbonado = null)
         {
             var culture = CultureInfo.CreateSpecificCulture("es-AR");
 
             using (var document = new PdfDocument())
             {
-                document.Info.Title = $"Recibo de Pago #{pago.Id}";
+                document.Info.Title = $"Recibo de Pago N° {pago.Id}";
                 document.Info.Author = "DentiPlan";
 
-                var builder = new PdfBuilder(document, culture, "RECIBO DE PAGO", $"Comprobante de Pago #{pago.Id}");
+                var builder = new PdfBuilder(document, culture, "RECIBO DE PAGO", $"Recibo N° {pago.Id:D6}");
 
-                builder.DrawSectionTitle("Datos del comprobante");
-                builder.DrawFieldTable(new List<(string, string)>
+                // ---- Lo principal: quién pagó, cuánto y en letras ----
+                string paciente = string.IsNullOrWhiteSpace(clienteDni) ? clienteNombre : $"{clienteNombre}  (DNI {clienteDni})";
+                builder.DrawRecuadroRecibo(paciente, pago.MontoPagado.ToString("C2", culture), MontoEnLetras(pago.MontoPagado));
+
+                // ---- Detalle del pago ----
+                builder.DrawSectionTitle("Detalle del pago");
+                var datos = new List<(string, string)>
                 {
-                    ("N.º de Recibo", $"#{pago.Id}"),
-                    ("Fecha de Pago", pago.FechaPago.ToString("dd/MM/yyyy HH:mm")),
-                    ("Paciente", clienteNombre),
-                    ("Contacto", clienteContacto),
-                    ("Presupuesto", $"#{presupuestoId} - {(string.IsNullOrWhiteSpace(tratamiento) ? "(sin tratamiento)" : tratamiento)}"),
-                    ("Medio de Pago", string.IsNullOrWhiteSpace(pago.Modalidad) ? "Efectivo" : pago.Modalidad),
-                    ("Monto Abonado", pago.MontoPagado.ToString("C2", culture)),
-                    ("Saldo Pendiente", saldoPendienteRestante.ToString("C2", culture))
-                });
+                    ("Fecha de pago", pago.FechaPago.ToString("dd/MM/yyyy")),
+                    ("Concepto", ConceptoDePago(presupuestoId, descripcionPresupuesto, tratamiento)),
+                    ("Medio de pago", string.IsNullOrWhiteSpace(pago.Modalidad) ? "Efectivo" : pago.Modalidad)
+                };
+                if (!string.IsNullOrWhiteSpace(clienteContacto)) datos.Add(("Contacto", clienteContacto));
+                builder.DrawFieldTable(datos);
 
-                builder.DrawConformityAndSignatures();
+                // ---- Estado de cuenta del presupuesto después de este pago ----
+                builder.DrawSectionTitle("Estado de cuenta del presupuesto");
+                var cajas = new List<(string, string, bool)>();
+                if (totalPresupuesto.HasValue) cajas.Add(("Total del presupuesto", totalPresupuesto.Value.ToString("C2", culture), false));
+                if (totalAbonado.HasValue) cajas.Add(("Abonado a la fecha", totalAbonado.Value.ToString("C2", culture), false));
+                cajas.Add(("Saldo pendiente", saldoPendienteRestante.ToString("C2", culture), saldoPendienteRestante > 0));
+                builder.DrawResumenCajas(cajas);
+
+                // ---- Firma de quien recibe (el paciente no firma un recibo) ----
+                builder.DrawFirmaRecibo();
+                builder.DrawNotaChica("Documento no válido como factura.");
+
                 builder.FinalizeLastPage();
                 document.Save(filePath);
             }
@@ -285,18 +454,61 @@ namespace BudgetManager
         /// "Saldo a favor" positivo en lugar de un "-X" implicito.
         /// Devuelve 6 celdas: ID, Descripción, Total, Pagado, Saldo pendiente, Saldo a favor.
         /// </summary>
+        /// <summary>
+        /// Fila de la tabla de presupuestos de la historia: N°, fecha, descripción (con el estado en
+        /// la última línea), total, pagado y saldo ("A favor $ X" si pagó de más).
+        /// </summary>
         public static string[] FilaPresupuesto(PresupuestoDetalleDto p, CultureInfo culture)
         {
             var saldo = CalculadoraSaldos.CalcularSaldo(p.MontoTotal, p.TotalPagado);
+            string descripcion = string.IsNullOrWhiteSpace(p.Descripcion) ? "(sin descripción)" : p.Descripcion.Trim();
+            string saldoTexto = saldo.SaldoAFavor > 0
+                ? "A favor " + saldo.SaldoAFavor.ToString("C2", culture)
+                : saldo.SaldoPendiente.ToString("C2", culture);
             return new[]
             {
-                "#" + p.Id,
-                p.Descripcion ?? "(sin descripción)",
+                p.Id.ToString(),
+                p.FechaCreacion.ToString("dd/MM/yyyy"),
+                descripcion + "\nEstado: " + p.EstadoVisual.Replace("⚠ ", ""),
                 p.MontoTotal.ToString("C2", culture),
                 p.TotalPagado.ToString("C2", culture),
-                saldo.SaldoPendiente.ToString("C2", culture),
-                saldo.SaldoAFavor.ToString("C2", culture)
+                saldoTexto
             };
+        }
+
+        /// <summary>Totales de la cuenta del paciente a partir de sus presupuestos activos.</summary>
+        public static (decimal total, decimal pagado, decimal pendiente, decimal aFavor) ResumenCuenta(
+            IEnumerable<PresupuestoDetalleDto> presupuestos)
+        {
+            decimal total = 0, pagado = 0, pendiente = 0, aFavor = 0;
+            foreach (var p in presupuestos ?? Array.Empty<PresupuestoDetalleDto>())
+            {
+                var s = CalculadoraSaldos.CalcularSaldo(p.MontoTotal, p.TotalPagado);
+                total += p.MontoTotal;
+                pagado += p.TotalPagado;
+                pendiente += s.SaldoPendiente;
+                aFavor += s.SaldoAFavor;
+            }
+            return (total, pagado, pendiente, aFavor);
+        }
+
+        /// <summary>
+        /// "#4 · Tratamiento multirradicular (dos conductos)": el presupuesto al que corresponde un pago,
+        /// con la primera línea de su descripción (sin viñeta ni precio) para que se entienda de qué es.
+        /// </summary>
+        public static string DetallePresupuestoDePago(int idPresupuesto, IReadOnlyDictionary<int, string> descripciones)
+        {
+            if (!descripciones.TryGetValue(idPresupuesto, out var desc) || string.IsNullOrWhiteSpace(desc))
+                return "#" + idPresupuesto;
+
+            string primera = desc.Replace("\r", "").Split('\n')[0].Trim().TrimStart('•').Trim();
+            // "03.02 - Tratamiento multirradicular (dos conductos) (235.084,00)" -> sin el código ni el precio
+            int guion = primera.IndexOf(" - ", StringComparison.Ordinal);
+            if (guion > 0 && guion <= 8) primera = primera.Substring(guion + 3);
+            int precio = primera.LastIndexOf(" (", StringComparison.Ordinal);
+            if (precio > 0 && primera.EndsWith(")") && char.IsDigit(primera[precio + 2])) primera = primera.Substring(0, precio);
+            if (primera.Length > 60) primera = primera.Substring(0, 60).TrimEnd() + "…";
+            return $"#{idPresupuesto} · {primera}";
         }
 
         // =====================================================================
@@ -311,6 +523,7 @@ namespace BudgetManager
             private readonly XSolidBrush _brushTealDark = new XSolidBrush(XColor.FromArgb(15, 118, 110));
             private readonly XSolidBrush _brushLabelBg = new XSolidBrush(XColor.FromArgb(241, 245, 244));
             private readonly XSolidBrush _brushHeaderBg = new XSolidBrush(XColor.FromArgb(224, 242, 240));
+            private readonly XSolidBrush _brushFilaAlterna = new XSolidBrush(XColor.FromArgb(248, 250, 252));
             private readonly XPen _penBorder = new XPen(XColor.FromArgb(203, 213, 211), 1);
             private readonly XPen _penDark = new XPen(XColor.FromArgb(15, 118, 110), 1.5);
             private readonly XBrush _brushBlack = XBrushes.Black;
@@ -327,6 +540,14 @@ namespace BudgetManager
             public XFont FontTerminos { get; }
             public XFont FontTotal { get; }
             public XFont FontSmall { get; }
+            public XFont FontCajaValor { get; }
+            public XFont FontVacio { get; }
+
+            /// <summary>Ancho útil de la página (entre márgenes), para repartir columnas.</summary>
+            public double ContentWidth => _contentWidth;
+
+            /// <summary>Margen interno de las celdas de tabla.</summary>
+            private const double PadCelda = 6;
 
             private PdfPage _page = null!;
             private XGraphics _gfx = null!;
@@ -358,6 +579,8 @@ namespace BudgetManager
                 FontTerminos = new XFont("Arial", 9.5, XFontStyleEx.Regular);
                 FontTotal = new XFont("Arial", 12, XFontStyleEx.Bold);
                 FontSmall = new XFont("Arial", 8, XFontStyleEx.Regular);
+                FontCajaValor = new XFont("Arial", 13, XFontStyleEx.Bold);
+                FontVacio = new XFont("Arial", 9.5, XFontStyleEx.Italic);
 
                 NewPage();
             }
@@ -409,13 +632,13 @@ namespace BudgetManager
 
                 // Título principal del documento
                 _gfx.DrawString(_titulo, FontHeaderTitle, XBrushes.White,
-                    new XPoint(textX, 20));
+                    new XRect(textX, 14, pageWidth - textX - _margin - 110, 28), XStringFormats.TopLeft);
 
                 string sub = !string.IsNullOrWhiteSpace(cfg.NombreConsultorio)
                     ? $"{cfg.NombreConsultorio.Trim()} — {_subtitulo}"
                     : _subtitulo;
                 _gfx.DrawString(sub, new XFont("Arial", 9.5, XFontStyleEx.Bold),
-                    XBrushes.White, new XPoint(textX, 49));
+                    XBrushes.White, new XPoint(textX, 54));
 
                 if (cfg.TieneDatos)
                 {
@@ -423,7 +646,7 @@ namespace BudgetManager
                     if (!string.IsNullOrWhiteSpace(contacto))
                     {
                         _gfx.DrawString(contacto, new XFont("Arial", 8, XFontStyleEx.Regular),
-                            XBrushes.White, new XPoint(textX, 66));
+                            XBrushes.White, new XPoint(textX, 70));
                     }
                 }
 
@@ -453,21 +676,57 @@ namespace BudgetManager
 
             public void DrawSectionTitle(string title)
             {
-                EnsureSpace(42);
-                _gfx.DrawString(title, FontSection, _brushBlack, new XPoint(_margin, _y));
+                // Reserva el título más una fila de contenido, para no dejar un título huérfano al pie.
+                EnsureSpace(70);
+                _y += 6;
+                _gfx.DrawString(title, FontSection, _brushTealDark,
+                    new XRect(_margin, _y, _contentWidth, 20), XStringFormats.TopLeft);
                 _y += 22;
                 _gfx.DrawLine(_penDark, _margin, _y, _margin + _contentWidth, _y);
-                _y += 16;
+                _y += 10;
+            }
+
+            /// <summary>
+            /// Fila de cajas con totales (etiqueta chica arriba, monto grande abajo). La caja
+            /// "destacada" muestra el monto en naranja (por ejemplo, el saldo pendiente).
+            /// </summary>
+            public void DrawResumenCajas(List<(string etiqueta, string valor, bool destacado)> cajas)
+            {
+                if (cajas.Count == 0) return;
+                const double alto = 48, separacion = 8;
+                EnsureSpace(alto);
+                double anchoCaja = (_contentWidth - separacion * (cajas.Count - 1)) / cajas.Count;
+                double x = _margin;
+                var naranja = new XSolidBrush(XColor.FromArgb(194, 65, 12));
+                var gris = new XSolidBrush(XColor.FromArgb(71, 85, 105));
+                foreach (var c in cajas)
+                {
+                    var rect = new XRect(x, _y, anchoCaja, alto);
+                    _gfx.DrawRectangle(_brushLabelBg, rect);
+                    _gfx.DrawRectangle(c.destacado ? new XPen(XColor.FromArgb(234, 88, 12), 1.2) : _penBorder, rect);
+                    _gfx.DrawString(c.etiqueta.ToUpper(_culture), FontSmall, gris,
+                        new XRect(x + 8, _y + 7, anchoCaja - 16, 12), XStringFormats.TopLeft);
+                    _gfx.DrawString(c.valor, FontCajaValor, c.destacado ? naranja : _brushBlack,
+                        new XRect(x + 8, _y + 22, anchoCaja - 16, 18), XStringFormats.TopLeft);
+                    x += anchoCaja + separacion;
+                }
+                _y += alto + 12;
             }
 
             public void DrawFieldTable(List<(string label, string value)> fields)
             {
                 double labelW = 110;
                 double valueW = _contentWidth - labelW;
-                double rh = 26;
+                const double rhMin = 22;
+                double lineH = FontValue.GetHeight();
 
                 foreach (var f in fields)
                 {
+                    // El valor puede ocupar varias líneas (p. ej. un concepto largo): la fila crece.
+                    var lineas = WrapText(f.value ?? "", FontValue, valueW - 12);
+                    if (lineas.Count == 0) lineas.Add("");
+                    double rh = Math.Max(rhMin, lineas.Count * lineH + 10);
+
                     EnsureSpace(rh);
                     var rectLabel = new XRect(_margin, _y, labelW, rh);
                     _gfx.DrawRectangle(_brushLabelBg, rectLabel);
@@ -477,8 +736,13 @@ namespace BudgetManager
 
                     var rectValue = new XRect(_margin + labelW, _y, valueW, rh);
                     _gfx.DrawRectangle(_penBorder, rectValue);
-                    _gfx.DrawString(f.value ?? "", FontValue, _brushBlack,
-                        new XRect(_margin + labelW + 6, _y, valueW - 12, rh), XStringFormats.CenterLeft);
+                    double yTexto = _y + (rh - lineas.Count * lineH) / 2;
+                    foreach (var l in lineas)
+                    {
+                        _gfx.DrawString(l, FontValue, _brushBlack,
+                            new XRect(_margin + labelW + 6, yTexto, valueW - 12, lineH), XStringFormats.TopLeft);
+                        yTexto += lineH;
+                    }
 
                     _y += rh;
                 }
@@ -492,10 +756,83 @@ namespace BudgetManager
                 foreach (var line in lines)
                 {
                     EnsureSpace(lineHeight);
-                    _gfx.DrawString(line, font, _brushBlack, new XPoint(_margin, _y));
+                    _gfx.DrawString(line, font, _brushBlack,
+                        new XRect(_margin, _y, _contentWidth, lineHeight), XStringFormats.TopLeft);
                     _y += lineHeight;
                 }
                 _y += 14;
+            }
+
+            /// <summary>Barra de total a todo el ancho: etiqueta a la izquierda y monto a la derecha.</summary>
+            public void DrawFilaTotal(string etiqueta, string valor)
+            {
+                const double h = 28;
+                EnsureSpace(h);
+                double anchoValor = 170;
+                _gfx.DrawRectangle(_brushTealDark, new XRect(_margin, _y, _contentWidth - anchoValor, h));
+                _gfx.DrawString(etiqueta, FontTableHeader, XBrushes.White,
+                    new XRect(_margin + 10, _y, _contentWidth - anchoValor - 20, h), XStringFormats.CenterLeft);
+                _gfx.DrawRectangle(_brushTeal, new XRect(_margin + _contentWidth - anchoValor, _y, anchoValor, h));
+                _gfx.DrawString(valor, FontTotal, XBrushes.White,
+                    new XRect(_margin + _contentWidth - anchoValor, _y, anchoValor - 10, h), XStringFormats.CenterRight);
+                _y += h + 16;
+            }
+
+            /// <summary>
+            /// Recuadro principal del recibo: "Recibí de …", el monto grande y el monto en letras.
+            /// </summary>
+            public void DrawRecuadroRecibo(string recibiDe, string monto, string montoEnLetras)
+            {
+                var fontEtiqueta = new XFont("Arial", 9, XFontStyleEx.Bold);
+                var fontPaciente = new XFont("Arial", 12, XFontStyleEx.Bold);
+                var fontMonto = new XFont("Arial", 24, XFontStyleEx.Bold);
+                var fontLetras = new XFont("Arial", 10, XFontStyleEx.Italic);
+                var letras = WrapText(montoEnLetras, fontLetras, _contentWidth - 32);
+                double alto = 16 + 12 + 18 + 10 + 12 + 30 + letras.Count * fontLetras.GetHeight() + 16;
+
+                _y += 6;
+                EnsureSpace(alto);
+                var rect = new XRect(_margin, _y, _contentWidth, alto);
+                _gfx.DrawRectangle(new XSolidBrush(XColor.FromArgb(240, 253, 250)), rect);
+                _gfx.DrawRectangle(new XPen(XColor.FromArgb(13, 148, 136), 1.4), rect);
+                var gris = new XSolidBrush(XColor.FromArgb(71, 85, 105));
+
+                double x = _margin + 16, w = _contentWidth - 32, y = _y + 16;
+                _gfx.DrawString("RECIBÍ DE", fontEtiqueta, gris, new XRect(x, y, w, 12), XStringFormats.TopLeft);
+                y += 12;
+                _gfx.DrawString(recibiDe, fontPaciente, _brushBlack, new XRect(x, y, w, 18), XStringFormats.TopLeft);
+                y += 18 + 10;
+                _gfx.DrawString("LA SUMA DE", fontEtiqueta, gris, new XRect(x, y, w, 12), XStringFormats.TopLeft);
+                y += 12;
+                _gfx.DrawString(monto, fontMonto, _brushTealDark, new XRect(x, y, w, 30), XStringFormats.TopLeft);
+                y += 30;
+                foreach (var l in letras)
+                {
+                    _gfx.DrawString(l, fontLetras, gris, new XRect(x, y, w, fontLetras.GetHeight()), XStringFormats.TopLeft);
+                    y += fontLetras.GetHeight();
+                }
+                _y += alto + 12;
+            }
+
+            /// <summary>Una sola firma, a la derecha: la de quien recibe el pago.</summary>
+            public void DrawFirmaRecibo()
+            {
+                double colW = 230;
+                EnsureSpace(90);
+                double lineY = _y + 55;
+                double x = _margin + _contentWidth - colW;
+                _gfx!.DrawLine(_penDark, x, lineY, x + colW, lineY);
+                _gfx.DrawString("Firma y aclaración de quien recibe", FontTableBody, _brushBlack,
+                    new XRect(x, lineY + 6, colW, 16), XStringFormats.Center);
+                _y = lineY + 34;
+            }
+
+            /// <summary>Texto chico en gris (aclaraciones al pie del contenido).</summary>
+            public void DrawNotaChica(string texto)
+            {
+                EnsureSpace(16);
+                _gfx!.DrawString(texto, FontSmall, XBrushes.Gray, new XRect(_margin, _y, _contentWidth, 12), XStringFormats.TopLeft);
+                _y += 16;
             }
 
             private List<string> WrapText(string text, XFont font, double maxWidth)
@@ -507,8 +844,16 @@ namespace BudgetManager
                 {
                     var words = paragraph.Split(' ');
                     var current = "";
-                    foreach (var word in words)
+                    foreach (var palabra in words)
                     {
+                        var word = palabra;
+                        while (current.Length == 0 && word.Length > 1 && _gfx.MeasureString(word, font).Width > maxWidth)
+                        {
+                            int corte = word.Length - 1;
+                            while (corte > 1 && _gfx.MeasureString(word.Substring(0, corte), font).Width > maxWidth) corte--;
+                            lines.Add(word.Substring(0, corte));
+                            word = word.Substring(corte);
+                        }
                         var test = current.Length == 0 ? word : current + " " + word;
                         if (current.Length == 0 || _gfx.MeasureString(test, font).Width <= maxWidth)
                             current = test;
@@ -527,10 +872,10 @@ namespace BudgetManager
             {
                 var headers = new[] { "Concepto / Cuota", "Fecha límite", "Monto a abonar", "Modalidad" };
                 double[] colW = { 165, 120, 130, _contentWidth - 165 - 120 - 130 };
-                double headerH = 28;
-                double rowH = 26;
+                double headerH = 24;
+                double rowH = 22;
 
-                EnsureSpace(headerH);
+                EnsureSpace(headerH + rowH);
                 DrawTableHeaderRow(headers, colW, headerH);
                 _y += headerH;
 
@@ -570,16 +915,16 @@ namespace BudgetManager
                 double totalValW = colW[2] + colW[3];
                 _gfx.DrawRectangle(_brushTeal, new XRect(x, _y, totalValW, rowH));
                 _gfx.DrawString(montoTotal.ToString("C2", _culture), FontTotal, XBrushes.White,
-                    new XRect(x, _y, totalValW, rowH), XStringFormats.CenterRight);
+                    new XRect(x, _y, totalValW - 10, rowH), XStringFormats.CenterRight);
                 _y += rowH + 16;
             }
 
             public void DrawSeguimientoPagos(decimal montoTotal, int filas = 6)
             {
                 // Salta de página si no cabe el bloque completo (título + referencia + tabla)
-                double rowH = 30;
-                double headerH = 26;
-                double blockH = 22 + 16 + 16 + headerH + (filas * rowH) + 10;
+                double rowH = 28;
+                double headerH = 24;
+                double blockH = 38 + 22 + headerH + (filas * rowH) + 10;
                 EnsureSpace(blockH);
 
                 DrawSectionTitle("Cuadro de seguimiento de pagos");
@@ -587,12 +932,12 @@ namespace BudgetManager
                 // Referencia del presupuesto total a descontar
                 _gfx.DrawString("Presupuesto total: " + montoTotal.ToString("C2", _culture) +
                     "  (completar a mano cuando el paciente abone)",
-                    FontValue, _brushBlack, new XPoint(_margin, _y));
-                _y += 18;
+                    FontValue, _brushBlack, new XRect(_margin, _y, _contentWidth, 14), XStringFormats.TopLeft);
+                _y += 22;
 
                 // Columnas: Fecha | Monto abonado | Saldo restante del presupuesto
-                double[] colW = { 110, 150, _contentWidth - 110 - 150 };
-                string[] headers = { "Fecha", "Monto abonado", "Saldo restante del presupuesto" };
+                double[] colW = { 95, 130, _contentWidth - 95 - 130 - 110, 110 };
+                string[] headers = { "Fecha", "Monto abonado", "Saldo restante del presupuesto", "Firma" };
 
                 // Cabecera
                 double currentX = _margin;
@@ -645,7 +990,8 @@ namespace BudgetManager
                     var fmt = (aligns != null && i < aligns.Length && aligns[i] != null)
                         ? aligns[i]!
                         : XStringFormats.Center;
-                    _gfx.DrawString(values[i] ?? "", FontTableBody, _brushBlack, rect, fmt);
+                    var rectTexto = new XRect(rect.X + PadCelda, rect.Y, Math.Max(0, rect.Width - 2 * PadCelda), rect.Height);
+                    _gfx.DrawString(values[i] ?? "", FontTableBody, _brushBlack, rectTexto, fmt);
                     x += colW[i];
                 }
             }
@@ -654,36 +1000,73 @@ namespace BudgetManager
             /// Dibuja una tabla genérica (cabecera + filas) con paginación automática.
             /// alignRight indica qué columnas alinear a la derecha (típico para montos).
             /// </summary>
-            public void DrawGenericTable(string[] headers, double[] colW, List<string[]> rows, bool[]? alignRight = null)
+            public void DrawGenericTable(string[] headers, double[] colW, List<string[]> rows, bool[]? alignRight = null, string? textoSiVacia = null, bool cerrarConEspacio = true)
             {
-                double headerH = 26;
-                double rowH = 24;
+                const double headerH = 24;
+                const double rowHMin = 22;
+                const double padV = 5;
+                double lineH = FontTableBody.GetHeight();
 
-                EnsureSpace(headerH);
+                // Sin filas: una línea en gris en lugar de una tabla vacía.
+                if (rows.Count == 0 && textoSiVacia != null)
+                {
+                    EnsureSpace(20);
+                    _gfx.DrawString(textoSiVacia, FontVacio, XBrushes.Gray,
+                        new XRect(_margin, _y, _contentWidth, 16), XStringFormats.TopLeft);
+                    _y += 28;
+                    return;
+                }
+
+                EnsureSpace(headerH + rowHMin);
                 DrawTableHeaderRow(headers, colW, headerH);
                 _y += headerH;
 
-                bool cabeceraPendiente = false;
                 for (int r = 0; r < Math.Max(rows.Count, 1); r++)
                 {
-                    double yAntes = _y;
-                    EnsureSpace(rowH);
-                    if (_y != yAntes) cabeceraPendiente = true;
-                    if (cabeceraPendiente)
+                    string[] vals = r < rows.Count ? rows[r] : new string[headers.Length];
+
+                    // Cada celda se parte en renglones según su ancho; la fila toma el alto de la más alta.
+                    var celdas = new List<List<string>>();
+                    int maxLineas = 1;
+                    for (int i = 0; i < headers.Length; i++)
                     {
+                        var lineas = WrapText(i < vals.Length ? vals[i] ?? "" : "", FontTableBody, colW[i] - 2 * PadCelda);
+                        if (lineas.Count == 0) lineas.Add("");
+                        celdas.Add(lineas);
+                        maxLineas = Math.Max(maxLineas, lineas.Count);
+                    }
+                    double rowH = Math.Max(rowHMin, maxLineas * lineH + 2 * padV);
+
+                    if (_y + rowH > _pageBottom)
+                    {
+                        NewPage();
                         DrawTableHeaderRow(headers, colW, headerH);
                         _y += headerH;
-                        cabeceraPendiente = false;
                     }
 
-                    string[] vals = r < rows.Count ? rows[r] : new string[headers.Length];
-                    var aligns = new XStringFormat[headers.Length];
+                    if (r % 2 == 1)
+                        _gfx.DrawRectangle(_brushFilaAlterna, new XRect(_margin, _y, colW.Sum(), rowH));
+
+                    double x = _margin;
                     for (int i = 0; i < headers.Length; i++)
-                        aligns[i] = (alignRight != null && i < alignRight.Length && alignRight[i]) ? XStringFormats.CenterRight : XStringFormats.CenterLeft;
-                    DrawTableRow(vals, colW, rowH, aligns);
+                    {
+                        _gfx.DrawRectangle(_penBorder, new XRect(x, _y, colW[i], rowH));
+                        bool derecha = alignRight != null && i < alignRight.Length && alignRight[i];
+                        var lineas = celdas[i];
+                        // Una sola línea: centrada en vertical. Varias: desde arriba con margen.
+                        double yTexto = lineas.Count == 1 ? _y + (rowH - lineH) / 2 : _y + padV;
+                        foreach (var linea in lineas)
+                        {
+                            _gfx.DrawString(linea, FontTableBody, _brushBlack,
+                                new XRect(x + PadCelda, yTexto, colW[i] - 2 * PadCelda, lineH),
+                                derecha ? XStringFormats.TopRight : XStringFormats.TopLeft);
+                            yTexto += lineH;
+                        }
+                        x += colW[i];
+                    }
                     _y += rowH;
                 }
-                _y += 14;
+                if (cerrarConEspacio) _y += 14;
             }
 
             public void DrawConformityAndSignatures()
@@ -696,7 +1079,7 @@ namespace BudgetManager
 
                 double lineHeight = FontTerminos.GetHeight();
                 var lineas = WrapText(texto, FontTerminos, _contentWidth);
-                double blockHeight = 22 + 12 + (lineas.Count * lineHeight) + 6 + 50;
+                double blockHeight = 38 + (lineas.Count * lineHeight) + 14 + 85;
 
                 // Si el bloque completo (conformidad + firmas) no cabe, pasa entero a la siguiente página.
                 EnsureSpace(blockHeight);
@@ -705,18 +1088,17 @@ namespace BudgetManager
                 DrawWrappedText(texto, FontTerminos);
                 // Firmas: centradas en el espacio libre de la página cuando hay holgura,
                 // para no dejar ni hueco gigante en medio ni amontonar arriba.
-                double needed = 50;
+                double needed = 80;
                 EnsureSpace(needed);
-                double centro = (_y + _pageBottom) / 2;
-                double lineY = Math.Max(_y + 24, centro);
+                double lineY = _y + 50;
                 double colW = 220;
 
                 _gfx!.DrawLine(_penDark, _margin, lineY, _margin + colW, lineY);
-                _gfx.DrawString("Firma del Paciente", FontTableBody, _brushBlack,
+                _gfx.DrawString("Firma y aclaración del paciente", FontTableBody, _brushBlack,
                     new XRect(_margin, lineY + 6, colW, 16), XStringFormats.Center);
 
                 _gfx.DrawLine(_penDark, _margin + _contentWidth - colW, lineY, _margin + _contentWidth, lineY);
-                _gfx.DrawString("Firma del Profesional", FontTableBody, _brushBlack,
+                _gfx.DrawString("Firma y sello del profesional", FontTableBody, _brushBlack,
                     new XRect(_margin + _contentWidth - colW, lineY + 6, colW, 16), XStringFormats.Center);
 
                 _y = lineY + 30;

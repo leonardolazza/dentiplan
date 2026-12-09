@@ -78,6 +78,7 @@ public static class Program
     static void Main()
     {
         ConfigurarCultura();
+        ConfigurarIdiomaWpf();
 
         // ID-005: instancia unica. Si ya corre, traerla al frente y salir (evita dos .db
         // SQLite abiertas en la misma PC -> lock/contention/corrupcion).
@@ -155,7 +156,7 @@ public static class Program
         IPresupuestoService presupuestoService = new PresupuestoService(clienteRepository, presupuestoRepository, pagoRepository, cuotaRepository, uowFactory);
         IPagoService pagoService = new PagoService(pagoRepository, presupuestoRepository, uowFactory);
         IAnotacionService anotacionService = new AnotacionService(anotacionRepository, clienteRepository);
-        IBackupService backupService = new BackupService();
+        IBackupService backupService = new BackupService(diasHistorico: BackupService.DiasHistoricoPorDefecto);
 
         // 3. Validadores FluentValidation para DTOs
         var createClienteValidator = new CreateClienteDtoValidator();
@@ -170,7 +171,7 @@ public static class Program
         var clienteController = new ClienteController(clienteService, createClienteValidator, updateDniValidator);
         var presupuestoController = new PresupuestoController(presupuestoService, createPresupuestoValidator, updatePresupuestoValidator, createUnificadoValidator);
         var pagoController = new PagoController(pagoService, createPagoValidator);
-        var anotacionController = new AnotacionController(anotacionService, createAnotacionValidator);
+        var anotacionController = new AnotacionController(anotacionService, createAnotacionValidator, new UpdateAnotacionDtoValidator());
 
         // 5. Presentación (WPF MainWindow)
         var app = new System.Windows.Application();
@@ -185,6 +186,21 @@ public static class Program
     /// montos. DefaultThreadCurrentCulture/UICulture aplica a los hilos nuevos del proceso,
     /// de modo que ToString("C2") y similares siempre usen es-AR sin depender del SO.
     /// </summary>
+    /// <summary>
+    /// WPF no usa la cultura del hilo para los bindings: formatea con el idioma del elemento,
+    /// que por defecto es en-US. Por eso el listado mostraba "$304,278.00" mientras las
+    /// tarjetas mostraban "$ 454.278,00". Esto fija es-AR para todos los controles.
+    /// Se llama una sola vez, antes de crear cualquier ventana (OverrideMetadata no admite
+    /// una segunda llamada).
+    /// </summary>
+    internal static void ConfigurarIdiomaWpf()
+    {
+        System.Windows.FrameworkElement.LanguageProperty.OverrideMetadata(
+            typeof(System.Windows.FrameworkElement),
+            new System.Windows.FrameworkPropertyMetadata(
+                System.Windows.Markup.XmlLanguage.GetLanguage("es-AR")));
+    }
+
     internal static void ConfigurarCultura()
     {
         var esAr = new System.Globalization.CultureInfo("es-AR");

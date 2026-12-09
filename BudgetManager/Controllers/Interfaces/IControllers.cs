@@ -41,5 +41,7 @@ namespace BudgetManager.Controllers.Interfaces
     {
         Task<OperationResult<IEnumerable<AnotacionDto>>> GetByClienteIdAsync(int clienteId);
         Task<OperationResult<int>> AgregarAnotacionAsync(CreateAnotacionDto dto);
+        Task<OperationResult<bool>> EditarAnotacionAsync(UpdateAnotacionDto dto);
+        Task<OperationResult<bool>> EliminarAnotacionAsync(int id);
     }
 }
