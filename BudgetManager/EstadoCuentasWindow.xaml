@@ -1,0 +1,412 @@
+﻿<Window x:Class="BudgetManager.EstadoCuentasWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        mc:Ignorable="d"
+        Title="Estado de cuentas" Height="720" Width="1120" MinWidth="900" MinHeight="560"
+        Icon="pack://application:,,,/Recursos/LogoDentiPlan.ico"
+        WindowStartupLocation="CenterOwner" WindowState="Maximized"
+        Background="#f1f5f9" Foreground="#0f172a" FontFamily="Segoe UI">
+
+    <Window.Resources>
+        <!-- Colores -->
+        <SolidColorBrush x:Key="TextSecondary" Color="#475569"/>
+        <SolidColorBrush x:Key="AccentTeal" Color="#0d9488"/>
+        <SolidColorBrush x:Key="AccentTealHover" Color="#14b8a6"/>
+        <SolidColorBrush x:Key="AccentBlue" Color="#2563eb"/>
+        <SolidColorBrush x:Key="AccentBlueHover" Color="#3b82f6"/>
+        <SolidColorBrush x:Key="BorderBrushDefault" Color="#cbd5e1"/>
+
+        <Style x:Key="BtnTeal" TargetType="Button">
+            <Setter Property="Background" Value="#0d9488"/>
+            <Setter Property="Foreground" Value="#ffffff"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="UseLayoutRounding" Value="True"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True" UseLayoutRounding="True">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="0,1" SnapsToDevicePixels="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#14b8a6"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#0f766e"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="border" Property="Background" Value="#cbd5e1"/>
+                                <Setter Property="Foreground" Value="#64748b"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="BtnBlue" TargetType="Button" BasedOn="{StaticResource BtnTeal}">
+            <Setter Property="Background" Value="#2563eb"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#3b82f6"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="Mdl2Glyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+
+        <Style TargetType="GroupBox">
+            <Setter Property="Foreground" Value="#0f172a"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="BorderBrush" Value="#cbd5e1"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GroupBox">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" Margin="0,0,0,5">
+                                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" Margin="4,0,0,0"/>
+                            </Border>
+                            <Border Grid.Row="1" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Background="#ffffff" Padding="12" TextBlock.FontWeight="Normal">
+                                <ContentPresenter/>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Tarjeta de resumen -->
+        <Style x:Key="Caja" TargetType="Border">
+            <Setter Property="Background" Value="#ffffff"/>
+            <Setter Property="BorderBrush" Value="#cbd5e1"/>
+            <Setter Property="BorderThickness" Value="1,1,1,3"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12,8"/>
+        </Style>
+        <Style x:Key="CajaTitulo" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#475569"/>
+        </Style>
+        <Style x:Key="CajaValor" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+
+        <Style x:Key="Encabezado" TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#e2e8f0"/>
+            <Setter Property="Foreground" Value="#0f172a"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+            <Setter Property="BorderBrush" Value="#cbd5e1"/>
+        </Style>
+        <Style x:Key="Derecha" TargetType="TextBlock">
+            <Setter Property="TextAlignment" Value="Right"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="Izquierda" TargetType="TextBlock">
+            <Setter Property="Margin" Value="6,0,4,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- RESUMEN -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Style="{StaticResource Caja}" BorderBrush="#ea580c">
+                <StackPanel>
+                    <TextBlock Text="SALDO PENDIENTE TOTAL" Style="{StaticResource CajaTitulo}"/>
+                    <TextBlock x:Name="lblSaldoTotal" Text="$ 0,00" Style="{StaticResource CajaValor}" Foreground="#c2410c"/>
+                    <TextBlock x:Name="lblSaldoDetalle" Text="" FontSize="11" Foreground="#475569"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Caja}" BorderBrush="#dc2626">
+                <StackPanel>
+                    <TextBlock Text="ATRASADO" Style="{StaticResource CajaTitulo}"/>
+                    <TextBlock x:Name="lblAtrasado" Text="$ 0,00" Style="{StaticResource CajaValor}" Foreground="#b91c1c"/>
+                    <TextBlock x:Name="lblAtrasadoDetalle" Text="" FontSize="11" Foreground="#475569"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="4" Style="{StaticResource Caja}" BorderBrush="#0d9488">
+                <StackPanel>
+                    <TextBlock x:Name="lblTituloEsteMes" Text="A COBRAR ESTE MES" Style="{StaticResource CajaTitulo}"/>
+                    <TextBlock x:Name="lblEsteMes" Text="$ 0,00" Style="{StaticResource CajaValor}" Foreground="#0f766e"/>
+                    <TextBlock Text="Lo que falta de las cuotas del mes" FontSize="11" Foreground="#475569"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="6" Style="{StaticResource Caja}" BorderBrush="#2563eb">
+                <StackPanel>
+                    <TextBlock Text="PRÓXIMOS 3 MESES" Style="{StaticResource CajaTitulo}"/>
+                    <TextBlock x:Name="lblProximos" Text="$ 0,00" Style="{StaticResource CajaValor}" Foreground="#1d4ed8"/>
+                    <TextBlock x:Name="lblProximosDetalle" Text="" FontSize="11" Foreground="#475569"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- BARRA: búsqueda, filtros y exportación -->
+        <Border Grid.Row="1" Background="#ffffff" CornerRadius="8" Padding="12,8" Margin="0,0,0,10" BorderBrush="#cbd5e1" BorderThickness="1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="220"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Buscar:" Foreground="#475569" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"/>
+                <TextBox Grid.Column="1" x:Name="txtBuscar" Height="28" VerticalContentAlignment="Center" TextChanged="Filtros_Changed"
+                         ToolTip="Nombre, DNI o tratamiento"/>
+                <CheckBox Grid.Column="2" x:Name="chkSoloConSaldo" Content="Solo con saldo" IsChecked="True" VerticalAlignment="Center"
+                          Margin="16,0,0,0" Checked="Filtros_Changed" Unchecked="Filtros_Changed"/>
+                <CheckBox Grid.Column="3" x:Name="chkSoloAtrasados" Content="Solo atrasados" VerticalAlignment="Center"
+                          Margin="16,0,0,0" Checked="Filtros_Changed" Unchecked="Filtros_Changed"/>
+
+                <Button Grid.Column="5" Style="{StaticResource BtnTeal}" Background="#475569" Height="34" Padding="12,6" Margin="0,0,8,0"
+                        Click="BtnExportarExcel_Click" ToolTip="Exportar todo a una planilla CSV que abre Excel">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE74E;"/>
+                        <TextBlock Text="Exportar Excel" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="6" Style="{StaticResource BtnBlue}" Height="34" Padding="12,6" Margin="0,0,8,0"
+                        Click="BtnExportarPdf_Click" ToolTip="Exportar el estado de cuentas a PDF">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE749;"/>
+                        <TextBlock Text="Exportar PDF" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="7" Style="{StaticResource BtnTeal}" Height="34" Padding="12,6" Click="BtnAbrirPresupuesto_Click"
+                        x:Name="btnAbrirPresupuesto" IsEnabled="False" ToolTip="Cerrar esta ventana y abrir el presupuesto seleccionado en el editor">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Mdl2Glyph}" Text="&#xE8A7;"/>
+                        <TextBlock Text="Abrir presupuesto" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- PESTAÑAS -->
+        <TabControl Grid.Row="2" x:Name="tabVistas" Background="#ffffff" BorderBrush="#cbd5e1" Padding="8">
+            <!-- Por paciente: una fila por presupuesto; al seleccionarla se despliegan sus cuotas -->
+            <TabItem Header="  👤 Por paciente  " FontWeight="SemiBold">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DataGrid x:Name="dgvCuentas" FontWeight="Normal"
+                              AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                              HeadersVisibility="Column" CanUserResizeRows="False" CanUserReorderColumns="False"
+                              Background="#ffffff" BorderThickness="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#e2e8f0"
+                              ColumnHeaderStyle="{StaticResource Encabezado}"
+                              RowDetailsVisibilityMode="VisibleWhenSelected"
+                              SelectionChanged="DgvCuentas_SelectionChanged" MouseDoubleClick="DgvCuentas_MouseDoubleClick">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Setter Property="Background" Value="#ffffff"/>
+                                <Setter Property="MinHeight" Value="32"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding EstadoCobro}" Value="Atrasado">
+                                        <Setter Property="Background" Value="#fff7ed"/>
+                                    </DataTrigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="#ccfbf1"/>
+                                        <Setter Property="Foreground" Value="#0f172a"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.CellStyle>
+                            <Style TargetType="DataGridCell">
+                                <Setter Property="BorderThickness" Value="0"/>
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="Foreground" Value="#0f172a"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.CellStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="N°" Binding="{Binding IdPresupuesto}" Width="45" ElementStyle="{StaticResource Izquierda}"/>
+                            <DataGridTextColumn Header="Paciente" Binding="{Binding Cliente}" Width="1.2*" ElementStyle="{StaticResource Izquierda}"/>
+                            <DataGridTextColumn Header="DNI" Binding="{Binding Dni}" Width="85" ElementStyle="{StaticResource Izquierda}"/>
+                            <DataGridTextColumn Header="Tratamiento" Binding="{Binding Descripcion}" SortMemberPath="DescripcionCompleta" Width="1.5*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Izquierda}">
+                                        <Setter Property="ToolTip" Value="{Binding DescripcionCompleta}"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Total" Binding="{Binding MontoTotalTexto}" SortMemberPath="MontoTotal" Width="105" ElementStyle="{StaticResource Derecha}"/>
+                            <DataGridTextColumn Header="Pagado" Binding="{Binding PagadoTexto}" SortMemberPath="Pagado" Width="105" ElementStyle="{StaticResource Derecha}"/>
+                            <DataGridTextColumn Header="%" Binding="{Binding AvanceTexto}" SortMemberPath="PorcentajePagado" Width="50" ElementStyle="{StaticResource Derecha}"/>
+                            <DataGridTextColumn Header="Saldo" Binding="{Binding SaldoTexto}" SortMemberPath="Saldo" Width="110">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Derecha}">
+                                        <Setter Property="FontWeight" Value="Bold"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Atrasado" Binding="{Binding AtrasadoTexto}" SortMemberPath="Atrasado" Width="105">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Derecha}">
+                                        <Setter Property="Foreground" Value="#b91c1c"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Próxima cuota" Binding="{Binding ProximaCuota}" Width="200" ElementStyle="{StaticResource Izquierda}"/>
+                        </DataGrid.Columns>
+
+                        <!-- Detalle: el plan de cuotas con lo pagado aplicado a cada una -->
+                        <DataGrid.RowDetailsTemplate>
+                            <DataTemplate>
+                                <Border Background="#f8fafc" BorderBrush="#e2e8f0" BorderThickness="0,1,0,1" Padding="56,8,16,10">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding SinPlanTexto}" Foreground="#64748b" FontStyle="Italic" Margin="0,0,0,4">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding TienePlan}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <ItemsControl ItemsSource="{Binding Cuotas}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,1">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="170"/>
+                                                            <ColumnDefinition Width="95"/>
+                                                            <ColumnDefinition Width="160"/>
+                                                            <ColumnDefinition Width="160"/>
+                                                            <ColumnDefinition Width="150"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{Binding Concepto}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding FechaTexto}" FontSize="12" Foreground="#475569"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding MontoTexto, StringFormat='Monto {0}'}" FontSize="12" TextAlignment="Right"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding PagadoTexto, StringFormat='Pagado {0}'}" FontSize="12" Foreground="#059669" TextAlignment="Right"/>
+                                                        <TextBlock Grid.Column="4" Text="{Binding FaltaTexto, StringFormat='Falta {0}'}" FontSize="12" FontWeight="SemiBold" TextAlignment="Right"/>
+                                                        <TextBlock Grid.Column="5" Text="{Binding TextoEstado}" FontSize="12" FontWeight="SemiBold" Margin="16,0,0,0">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="#475569"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Estado}" Value="Pagada">
+                                                                            <Setter Property="Foreground" Value="#059669"/>
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding Estado}" Value="Vencida">
+                                                                            <Setter Property="Foreground" Value="#c2410c"/>
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding Estado}" Value="Parcial">
+                                                                            <Setter Property="Foreground" Value="#b45309"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </DataGrid.RowDetailsTemplate>
+                    </DataGrid>
+                    <TextBlock Grid.Row="1" x:Name="lblPieCuentas" Text="" FontWeight="Normal" FontSize="11" Foreground="#475569" Margin="4,8,0,0"
+                               TextWrapping="Wrap"/>
+                </Grid>
+            </TabItem>
+
+            <!-- Por mes: presupuestos × meses; las columnas se arman en el código -->
+            <TabItem Header="  📅 Por mes  " FontWeight="SemiBold">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DataGrid x:Name="dgvCalendario" FontWeight="Normal"
+                              AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
+                              HeadersVisibility="Column" CanUserResizeRows="False" CanUserReorderColumns="False" CanUserSortColumns="False"
+                              Background="#ffffff" BorderThickness="0" GridLinesVisibility="All"
+                              HorizontalGridLinesBrush="#e2e8f0" VerticalGridLinesBrush="#e2e8f0"
+                              ColumnHeaderStyle="{StaticResource Encabezado}" FrozenColumnCount="1"
+                              HorizontalScrollBarVisibility="Auto"
+                              SelectionChanged="DgvCalendario_SelectionChanged" MouseDoubleClick="DgvCalendario_MouseDoubleClick">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Setter Property="Height" Value="30"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding EsTotal}" Value="True">
+                                        <Setter Property="FontWeight" Value="Bold"/>
+                                        <Setter Property="Background" Value="#f1f5f9"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
+                    </DataGrid>
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="4,8,0,0">
+                        <TextBlock Text="Cada celda muestra lo que falta cobrar de las cuotas de ese mes.  " FontWeight="Normal" FontSize="11" Foreground="#475569"/>
+                        <Border Background="#dcfce7" Width="12" Height="12" CornerRadius="2" Margin="8,0,4,0"/>
+                        <TextBlock Text="Pagada" FontWeight="Normal" FontSize="11" Foreground="#475569"/>
+                        <Border Background="#fef3c7" Width="12" Height="12" CornerRadius="2" Margin="12,0,4,0"/>
+                        <TextBlock Text="Pago parcial" FontWeight="Normal" FontSize="11" Foreground="#475569"/>
+                        <Border Background="#fee2e2" Width="12" Height="12" CornerRadius="2" Margin="12,0,4,0"/>
+                        <TextBlock Text="Vencida" FontWeight="Normal" FontSize="11" Foreground="#475569"/>
+                        <Border Background="#f1f5f9" BorderBrush="#cbd5e1" BorderThickness="1" Width="12" Height="12" CornerRadius="2" Margin="12,0,4,0"/>
+                        <TextBlock Text="Por vencer" FontWeight="Normal" FontSize="11" Foreground="#475569"/>
+                        <TextBlock x:Name="lblPieCalendario" Text="" FontWeight="Normal" FontSize="11" Foreground="#475569" Margin="16,0,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>

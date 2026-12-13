@@ -39,7 +39,7 @@ namespace BudgetManager.Repositories.Implementations
                         MesAviso = p.MesAviso,
                         // Plan de pagos para el encabezado (pagos atrasados / vencen esta semana).
                         Cuotas = p.Cuotas
-                            .Select(c => new CuotaResumenDto { FechaLimite = c.FechaLimite, Monto = c.Monto })
+                            .Select(c => new CuotaResumenDto { Concepto = c.Concepto, FechaLimite = c.FechaLimite, Monto = c.Monto })
                             .ToList()
                     })
                     .ToListAsync(), "Error al obtener el listado detallado de presupuestos.", context);

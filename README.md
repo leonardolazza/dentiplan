@@ -57,7 +57,7 @@ copia íntegra del archivo `.db`.
 - **Validación:** FluentValidation.
 - **PDF:** PdfSharp 6.
 - **Tests:** xUnit + FluentAssertions (294 tests unitarios y de integración con SQLite real).
-- **Empaquetado:** Inno Setup (`DentiPlan.iss`) → instalador self-contained (`v1.2.0`).
+- **Empaquetado:** Inno Setup (`DentiPlan.iss`) → instalador self-contained (`v1.3.0`).
 
 ## Install
 

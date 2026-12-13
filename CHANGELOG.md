@@ -7,6 +7,8 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-09
+
 ### Removed
 - **Alertas fijadas en las anotaciones:** se quitaron la casilla "Fijar como alerta", los
   recuadros rojos de alertas (ventana de anotaciones y panel de edición), la pastilla
@@ -16,6 +18,20 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
   cambian.
 
 ### Added
+- **Herramientas → Estado de cuentas:** todos los saldos en detalle, en una ventana con:
+  - resumen: saldo pendiente, atrasado, a cobrar este mes y en los próximos 3 meses;
+  - pestaña **Por paciente**: cada presupuesto con total, pagado, %, saldo, atrasado y próxima
+    cuota; al seleccionarlo se despliegan sus cuotas (vence, monto, pagado, falta, estado).
+    Filtros por texto, "solo con saldo" y "solo atrasados";
+  - pestaña **Por mes**: presupuestos × meses (3 atrás y 6 adelante, más "Antes" y "Después"),
+    con colores (pagada, parcial, vencida, por vencer), detalle en el tooltip y fila de totales;
+  - exportación a **Excel (CSV)** y **PDF**, y "Abrir presupuesto" (o doble clic) para ir al
+    editor.
+  Los pagos se aplican a las cuotas en orden de vencimiento, igual que en el encabezado.
+- **Próximos vencimientos** debajo del listado: cuotas vencidas y de los próximos 14 días
+  (hasta 6, con "y N más"). Un clic abre el presupuesto.
+- **Atajos de teclado:** Ctrl+N nuevo presupuesto, Ctrl+F buscar, Ctrl+S guardar, Ctrl+P
+  exportar PDF (en edición) y Esc para cancelar la edición o borrar la búsqueda.
 - **Recibo de pago rediseñado:** recuadro "Recibí de … la suma de …" con el monto grande y en
   letras ("Son pesos ciento veintiún mil setecientos once con 20/100"), concepto con las
   prestaciones del presupuesto, estado de cuenta (total, abonado a la fecha y saldo), una sola
@@ -42,6 +58,17 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
   con cuotas a futuro ya no aparece como deudor. Sin plan de pagos se mantiene la regla anterior.
 
 ### Changed
+- **Listado principal más claro:**
+  - Columna **Pagado** con el monto, el porcentaje y una barra de avance (verde si está
+    saldado, naranja si tiene cuotas vencidas). El detalle va en el tooltip.
+  - **Descripción en una línea:** la primera prestación y "+ N más"; la descripción completa
+    aparece al pasar el mouse.
+  - **Próxima cuota** reemplaza a "Mes aviso": "15/12 · $ 60.855,60", "⚠ Vencida 05/12 · …" o
+    "✓ Saldado". Se puede ordenar por fecha.
+- **Tarjeta roja de pagos atrasados:** se quitó la franja naranja que repetía el mismo dato. El
+  detalle por mes ahora se abre con el botón "Por mes ▾" dentro de la tarjeta.
+- El panel izquierdo muestra "➕ Nuevo presupuesto" cuando no hay uno seleccionado, con los
+  atajos de teclado.
 - El panel de deudores que ocupaba media pantalla al abrir la app ahora es una franja de una línea
   ("⚠ 2 pacientes con pagos atrasados · $ 183.066,80") con el detalle por mes plegado.
 - El listado general trae el plan de cuotas de cada presupuesto (`PresupuestoDetalleDto.Cuotas`).
@@ -68,6 +95,10 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - **Indicador "Último backup"** en el menú Backup y en el tooltip del botón.
 
 ### Fixed
+- **Estado de cuentas en PDF:** los símbolos ⚠ y ✓ salían como un cuadrado vacío; se quitan del PDF.
+- **Tarjeta roja:** el detalle "Por mes" y el texto "Esta semana vencen…" no respondían al clic (lo tomaba la
+  tarjeta y aplicaba su filtro). Ahora se atienden antes que el clic de la tarjeta.
+- **Listado:** en la fila seleccionada con el listado sin foco, la "Próxima cuota" quedaba blanca sobre gris.
 - **PDFs:** la tabla de presupuestos de la historia se salía de la hoja; los títulos de sección se
   pisaban con la tabla anterior; el título del encabezado quedaba cortado arriba; el texto de las
   celdas tocaba el borde. Afecta para bien a todos los PDFs (presupuesto, recibo, reporte).

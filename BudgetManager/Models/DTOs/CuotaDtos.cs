@@ -19,6 +19,8 @@ namespace BudgetManager.Models.DTOs
     /// </summary>
     public class CuotaResumenDto
     {
+        /// <summary>"Pago inicial / Seña", "Cuota 1 (Mes 1)", etc. (lo usa Estado de cuentas).</summary>
+        public string Concepto { get; set; } = string.Empty;
         public DateTime? FechaLimite { get; set; }
         public decimal Monto { get; set; }
     }

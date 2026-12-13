@@ -221,7 +221,9 @@ namespace BudgetManager.Coordinadores
                 MontoAtrasado = montoAtrasado,
                 CuotasVencidas = cuotasVencidas,
                 CuotasSemana = cuotasSemana,
-                MontoSemana = montoSemana
+                MontoSemana = montoSemana,
+                ProximosVencimientos = PanelDelDia.ProximosVencimientos(items, dia),
+                TotalProximosVencimientos = PanelDelDia.ContarVencimientos(items, dia)
             };
         }
 

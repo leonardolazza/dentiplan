@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -441,6 +441,94 @@ namespace BudgetManager
                     new[] { "Fecha", "Paciente", "Tratamiento", "Medio", "Monto" },
                     colW, rows,
                     new[] { false, false, false, false, true });
+
+                builder.FinalizeLastPage();
+                document.Save(filePath);
+            }
+        }
+
+        /// <summary>
+        /// Estado de cuentas (Herramientas): resumen, saldo por paciente, cuotas pendientes y
+        /// cobranza por mes. Los datos vienen ya calculados por <see cref="Services.EstadoCuentas"/>.
+        /// </summary>
+        public static void GenerarPdfEstadoCuentas(
+            string filePath,
+            Services.ResumenEstadoCuentasDto resumen,
+            IEnumerable<Services.CuentaPacienteDto> cuentas,
+            Services.CalendarioCobranzaDto calendario,
+            DateTime hoy)
+        {
+            var culture = CultureInfo.CreateSpecificCulture("es-AR");
+            var lista = (cuentas ?? Array.Empty<Services.CuentaPacienteDto>()).ToList();
+            string P(decimal v) => v.ToString("C2", culture);
+            // La fuente del PDF no tiene ⚠ ni ✓ (salen como un cuadrado): se sacan del texto.
+            static string SinSimbolos(string? t) => (t ?? string.Empty).Replace("⚠ ", "").Replace("✓ ", "").Trim();
+
+            using (var document = new PdfDocument())
+            {
+                document.Info.Title = $"Estado de cuentas al {hoy:dd/MM/yyyy}";
+                document.Info.Author = "DentiPlan";
+
+                var builder = new PdfBuilder(document, culture, "ESTADO DE CUENTAS", $"Saldos al {hoy:dd/MM/yyyy}");
+                double ancho = builder.ContentWidth;
+
+                // ---- Resumen ----
+                builder.DrawSectionTitle("Resumen");
+                builder.DrawResumenCajas(new List<(string, string, bool)>
+                {
+                    ("Saldo pendiente", P(resumen.SaldoTotal), false),
+                    ("Atrasado", P(resumen.Atrasado), resumen.Atrasado > 0),
+                    ("A cobrar este mes", P(resumen.ACobrarEsteMes), false),
+                    ("Próximos 3 meses", P(resumen.ACobrarProximos3Meses), false),
+                });
+
+                // ---- Por paciente ----
+                builder.DrawSectionTitle("Saldo por paciente");
+                double[] colWPac = { 30, ancho - 30 - 4 * 68 - 95, 68, 68, 68, 68, 95 };
+                builder.DrawGenericTable(
+                    new[] { "N°", "Paciente", "Total", "Pagado", "Saldo", "Atrasado", "Próxima cuota" },
+                    colWPac,
+                    lista.Select(c => new[]
+                    {
+                        c.IdPresupuesto.ToString(), c.Cliente, P(c.MontoTotal), P(c.Pagado),
+                        c.SaldoAFavor > 0 ? "A favor " + P(c.SaldoAFavor) : P(c.Saldo),
+                        c.Atrasado > 0 ? P(c.Atrasado) : "—", SinSimbolos(c.ProximaCuota)
+                    }).ToList(),
+                    new[] { false, false, true, true, true, true, false },
+                    "No hay presupuestos para mostrar.");
+
+                // ---- Cuotas pendientes ----
+                builder.DrawSectionTitle("Cuotas pendientes");
+                double[] colWCuotas = { ancho - 95 - 62 - 80 - 95, 95, 62, 80, 95 };
+                builder.DrawGenericTable(
+                    new[] { "Paciente", "Cuota", "Vence", "Falta", "Estado" },
+                    colWCuotas,
+                    lista.SelectMany(c => c.Cuotas.Where(q => q.Falta > 0).Select(q => new[]
+                    {
+                        $"{c.Cliente} (N° {c.IdPresupuesto})", q.Concepto, q.FechaTexto, P(q.Falta), SinSimbolos(q.TextoEstado)
+                    })).ToList(),
+                    new[] { false, false, false, true, false },
+                    "No hay cuotas pendientes.");
+
+                // ---- Por mes ----
+                builder.DrawSectionTitle("Cobranza por mes");
+                double[] colWMes = { ancho - 4 * 95, 95, 95, 95, 95 };
+                builder.DrawGenericTable(
+                    new[] { "Mes", "Esperado", "Pagado", "Falta", "Vencido sin pagar" },
+                    colWMes,
+                    (calendario?.Meses ?? new List<Services.MesCobranzaDto>())
+                        .Where(m => m.Esperado > 0)
+                        .Select(m => new[]
+                        {
+                            m.Titulo + (m.EsMesActual ? " (actual)" : ""), P(m.Esperado), P(m.Pagado), P(m.Falta),
+                            m.Vencido > 0 ? P(m.Vencido) : "—"
+                        }).ToList(),
+                    new[] { false, true, true, true, true },
+                    "No hay cuotas con fecha en el período.");
+
+                if (resumen.PresupuestosSinPlan > 0)
+                    builder.DrawNotaChica($"{resumen.PresupuestosSinPlan} presupuesto(s) con saldo no tienen plan de cuotas con fechas " +
+                                          $"({P(resumen.SaldoSinPlan)}): no aparecen en las cuotas ni en la cobranza por mes.");
 
                 builder.FinalizeLastPage();
                 document.Save(filePath);

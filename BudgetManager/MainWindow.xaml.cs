@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -286,6 +286,22 @@ namespace BudgetManager
         private void BackupEstado_Click(object sender, MouseButtonEventArgs e) => AbrirMenuDebajo(bdrBackupEstado);
 
         private void BtnHerramientas_Click(object sender, RoutedEventArgs e) => AbrirMenuDebajo(btnHerramientas);
+
+        /// <summary>Herramientas → Estado de cuentas. Si se elige un presupuesto, se abre en el editor.</summary>
+        private async void MenuEstadoCuentas_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var ventana = new EstadoCuentasWindow(_presupuestoController) { Owner = this };
+                if (ventana.ShowDialog() == true && ventana.PresupuestoParaAbrir is int id)
+                    await _editorCoordinator.CargarPresupuestoAsync(id);
+            }
+            catch (Exception ex)
+            {
+                GlobalExceptionHandler.GlobalExceptionHandler.RegistrarLogPublico(ex, "EstadoCuentas");
+                MostrarError($"No se pudo abrir el estado de cuentas: {ex.Message}", "Estado de cuentas");
+            }
+        }
 
         private static void AbrirMenuDebajo(FrameworkElement? elemento)
         {
@@ -590,6 +606,24 @@ namespace BudgetManager
                 lblKpiVencidos.Text = resumen.PresupuestosVencidos == 0
                     ? "Ninguno vencido sin aceptar"
                     : $"⚠ {resumen.PresupuestosVencidos} vencido(s) sin aceptar";
+
+            MostrarProximosVencimientos(resumen);
+        }
+
+        /// <summary>Panel "Próximos vencimientos" debajo del listado.</summary>
+        private void MostrarProximosVencimientos(ResumenDashboardDto resumen)
+        {
+            var items = resumen.ProximosVencimientos ?? new List<VencimientoProximoDto>();
+            if (lstProximosVencimientos != null) lstProximosVencimientos.ItemsSource = items;
+            if (lblSinVencimientos != null)
+                lblSinVencimientos.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (lblProximosVencimientosInfo != null)
+            {
+                int resto = resumen.TotalProximosVencimientos - items.Count;
+                lblProximosVencimientosInfo.Text = items.Count == 0
+                    ? string.Empty
+                    : $"Vencidas y próximos {PanelDelDia.DiasProximosVencimientos} días" + (resto > 0 ? $" · y {resto} más" : string.Empty);
+            }
         }
 
         /// <summary>Barras de los últimos 6 meses (la del mes actual más oscura) con el monto en el tooltip.</summary>
@@ -646,11 +680,24 @@ namespace BudgetManager
         private void CardPresupuestos_Click(object sender, RoutedEventArgs e) => _presupuestoCoordinator.AlternarFiltroRapido(FiltroRapido.PresupuestosVencidos);
         private void BtnQuitarFiltroRapido_Click(object sender, RoutedEventArgs e) => _presupuestoCoordinator.QuitarFiltroRapido();
 
-        private void LblKpiSemana_Click(object sender, MouseButtonEventArgs e)
+        /// <summary>
+        /// La tarjeta roja es un botón (su clic filtra los atrasados), pero adentro tiene dos textos
+        /// con su propia acción: "Por mes" y "Esta semana vencen…". Se resuelve acá, antes de que
+        /// el botón tome el clic: si el mouse está sobre uno de esos textos, se hace su acción y el
+        /// clic no llega al botón.
+        /// </summary>
+        private void CardParaCobrar_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            // El texto está dentro de la tarjeta: sin esto, el clic también activaría el filtro de la tarjeta.
-            e.Handled = true;
-            _presupuestoCoordinator.AlternarFiltroRapido(FiltroRapido.VencenEstaSemana);
+            if (bdrDeudoresPorMes != null && bdrDeudoresPorMes.IsVisible && bdrDeudoresPorMes.IsMouseOver)
+            {
+                e.Handled = true;
+                AlternarDeudoresPorMes();
+            }
+            else if (lblKpiSemana != null && lblKpiSemana.IsMouseOver && !string.IsNullOrEmpty(lblKpiSemana.Text))
+            {
+                e.Handled = true;
+                _presupuestoCoordinator.AlternarFiltroRapido(FiltroRapido.VencenEstaSemana);
+            }
         }
 
         public void AplicarFiltro()
@@ -695,31 +742,113 @@ namespace BudgetManager
                 decimal atrasado = deudores.Sum(d => PanelDelDia.MontoAtrasado(d, hoy));
                 int pacientes = deudores.Select(d => d.IdCliente).Distinct().Count();
 
-                if (lblFranjaDeudores != null)
-                    lblFranjaDeudores.Text = (pacientes == 1 ? "⚠ 1 paciente con pagos atrasados" : $"⚠ {pacientes} pacientes con pagos atrasados")
-                        + $" · {atrasado:C2}";
                 if (lblAlertaInfo != null) lblAlertaInfo.Text = "* Pacientes con cuotas vencidas sin pagar, agrupados por mes de aviso.";
                 if (grpAlertas != null)
                 {
-                    grpAlertas.Header = "⚠️ Pagos atrasados por mes";
+                    grpAlertas.Header = "⚠️ Pagos atrasados por mes · "
+                        + (pacientes == 1 ? "1 paciente" : $"{pacientes} pacientes") + $" · {atrasado:C2}";
                     grpAlertas.Visibility = alertasDescartadas ? Visibility.Collapsed : Visibility.Visible;
                 }
-                if (btnFranjaDeudores != null) btnFranjaDeudores.Content = alertasDescartadas ? "Ver detalle ▾" : "Ocultar detalle ▴";
-                if (bdrFranjaDeudores != null) bdrFranjaDeudores.Visibility = Visibility.Visible;
+                if (lnkDeudoresPorMes != null)
+                {
+                    lnkDeudoresPorMes.Text = alertasDescartadas ? "Por mes ▾" : "Ocultar ▴";
+                    if (bdrDeudoresPorMes != null) bdrDeudoresPorMes.Visibility = Visibility.Visible;
+                }
             }
             else
             {
                 if (grpAlertas != null) grpAlertas.Visibility = Visibility.Collapsed;
-                if (bdrFranjaDeudores != null) bdrFranjaDeudores.Visibility = Visibility.Collapsed;
+                if (bdrDeudoresPorMes != null) bdrDeudoresPorMes.Visibility = Visibility.Collapsed;
             }
         }
 
-        private void BtnFranjaDeudores_Click(object sender, RoutedEventArgs e)
+        /// <summary>"Por mes" de la tarjeta roja: abre o cierra el detalle de deudores por mes.</summary>
+        private void AlternarDeudoresPorMes()
         {
             if (grpAlertas != null && grpAlertas.Visibility == Visibility.Visible)
                 _presupuestoCoordinator.AceptarAlertasSolicitado();
             else
                 _presupuestoCoordinator.VerAlertasSolicitado();
+        }
+
+        // ------------------------------------------------------------------
+        //  Atajos de teclado
+        // ------------------------------------------------------------------
+
+        /// <summary>Qué hace cada atajo (público y puro para poder testearlo).</summary>
+        public enum AccionAtajo { Ninguna, Nuevo, Buscar, Guardar, ExportarPdf, Escape }
+
+        public static AccionAtajo AtajoPara(Key tecla, ModifierKeys modificadores)
+        {
+            if (modificadores == ModifierKeys.Control)
+            {
+                return tecla switch
+                {
+                    Key.N => AccionAtajo.Nuevo,
+                    Key.F => AccionAtajo.Buscar,
+                    Key.S => AccionAtajo.Guardar,
+                    Key.P => AccionAtajo.ExportarPdf,
+                    _ => AccionAtajo.Ninguna
+                };
+            }
+            return modificadores == ModifierKeys.None && tecla == Key.Escape ? AccionAtajo.Escape : AccionAtajo.Ninguna;
+        }
+
+        private bool EnModoEdicion => tabForms != null && tabForms.SelectedIndex == 1;
+
+        /// <summary>
+        /// KeyDown (no PreviewKeyDown): si un control ya usó la tecla (por ejemplo Esc para cerrar
+        /// un desplegable), llega marcada como manejada y no se hace nada.
+        /// </summary>
+        private async void MainWindow_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Handled) return;
+            var accion = AtajoPara(e.Key, Keyboard.Modifiers);
+            if (accion == AccionAtajo.Ninguna) return;
+            e.Handled = true;
+
+            switch (accion)
+            {
+                case AccionAtajo.Nuevo:
+                    _editorCoordinator.CancelarEdicion();
+                    txtCliDni?.Focus();
+                    break;
+
+                case AccionAtajo.Buscar:
+                    txtPagoBuscar?.Focus();
+                    txtPagoBuscar?.SelectAll();
+                    break;
+
+                case AccionAtajo.Guardar:
+                    if (EnModoEdicion)
+                        await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.GuardarEdicionAsync());
+                    else
+                        await Helpers.SafeAsync.RunAsync(() => _presupuestoCoordinator.GuardarUnificadoAsync());
+                    break;
+
+                case AccionAtajo.ExportarPdf:
+                    if (EnModoEdicion)
+                        await Helpers.SafeAsync.RunAsync(() => _editorCoordinator.ExportarPdfAsync());
+                    break;
+
+                case AccionAtajo.Escape:
+                    // Primero borra la búsqueda si se está escribiendo en ella; si no, sale de la edición.
+                    if ((txtPagoBuscar?.IsKeyboardFocusWithin == true && !string.IsNullOrEmpty(txtPagoBuscar.Text)) ||
+                        (txtPagoBuscarDni?.IsKeyboardFocusWithin == true && !string.IsNullOrEmpty(txtPagoBuscarDni.Text)))
+                    {
+                        txtPagoBuscar!.Clear();
+                        txtPagoBuscarDni?.Clear();
+                    }
+                    else if (EnModoEdicion)
+                    {
+                        _editorCoordinator.CancelarEdicion();
+                    }
+                    else
+                    {
+                        e.Handled = false;
+                    }
+                    break;
+            }
         }
 
         private void BtnVerAlertas_Click(object sender, RoutedEventArgs e) => _presupuestoCoordinator.VerAlertasSolicitado();

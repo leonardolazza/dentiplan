@@ -287,12 +287,15 @@ namespace BudgetManager.Tests
             var xaml = File.ReadAllText(Path.Combine(raiz, "BudgetManager", "MainWindow.xaml"));
 
             foreach (var nombre in new[] { "cardSaldo", "cardParaCobrar", "cardPresupuestos", "cardCobrado",
-                                           "bdrFranjaDeudores", "bdrFiltroRapido", "bdrBackupEstado",
+                                           "lnkDeudoresPorMes", "bdrFiltroRapido", "bdrBackupEstado",
+                                           "bdrProximosVencimientos", "bdrModoNuevo",
                                            "btnHerramientas", "lblFechaHoy", "pnlSparkline" })
                 xaml.Should().Contain($"x:Name=\"{nombre}\"");
 
             xaml.Should().NotContain("bdrAlertasClinicas", "la pastilla de alertas de anotaciones se quitó");
             xaml.Should().NotContain("bdrEditAlertas");
+            xaml.Should().NotContain("bdrFranjaDeudores", "la franja naranja repetía la tarjeta roja; ahora es 'Ver por mes' en la tarjeta");
+            xaml.Should().NotContain("Header=\"Mes Aviso\"", "la columna se reemplazó por 'Próxima cuota'");
 
             xaml.Should().NotContain("x:Name=\"btnAlertasHeader\"", "el botón rojo Ver Deudores se reemplazó por la franja");
         }

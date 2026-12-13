@@ -74,6 +74,56 @@ namespace BudgetManager.Models.DTOs
 
         /// <summary>Texto amigable del estado para el listado principal (marca "Vencido" si corresponde).</summary>
         public string EstadoVisual => EstaVencido ? "⚠ Vencido" : (string.IsNullOrWhiteSpace(Estado) ? "Presupuestado" : Estado);
+
+        // ---- Columnas del listado (ver Services.PanelDelDia) ----
+
+        /// <summary>Descripción en una línea: primera prestación + "N más". La completa va en el tooltip.</summary>
+        public string DescripcionCorta => Services.PanelDelDia.ResumirDescripcion(Descripcion);
+
+        /// <summary>Porcentaje pagado (0 a 100) para la barra de avance.</summary>
+        public int PorcentajePagado => Services.PanelDelDia.PorcentajePagado(this);
+        public string TextoAvance => $"{PorcentajePagado} %";
+        public string TooltipPagado =>
+            $"Pagado $ {Helpers.DecimalExtensions.FormatMonto(TotalPagado)} de $ {Helpers.DecimalExtensions.FormatMonto(MontoTotal)} ({PorcentajePagado} %)";
+
+        /// <summary>"Saldado", "Atrasado", "AlDia" o "SinPagos": colorea la barra de avance.</summary>
+        public string EstadoCobro => Services.PanelDelDia.CalcularEstadoCobro(this, DateTime.Today).ToString();
+
+        /// <summary>Próxima cuota a cobrar ("15/12 · $ 60.855,00", "⚠ Vencida 08/12 · …", "✓ Saldado").</summary>
+        public string ProximaCuotaTexto => Services.PanelDelDia.TextoProximaCuota(this, DateTime.Today);
+
+        /// <summary>Para ordenar la columna "Próxima cuota" (sin cuota pendiente = al final).</summary>
+        public DateTime ProximaCuotaOrden => Services.PanelDelDia.ProximaCuota(this)?.fecha ?? DateTime.MaxValue;
+    }
+
+    /// <summary>Una cuota por cobrar del panel "Próximos vencimientos".</summary>
+    public class VencimientoProximoDto
+    {
+        public int IdPresupuesto { get; set; }
+        public string Cliente { get; set; } = string.Empty;
+        public DateTime Fecha { get; set; }
+        public decimal Monto { get; set; }
+        /// <summary>Fecha de referencia ("hoy") con la que se armó el panel.</summary>
+        public DateTime Hoy { get; set; } = DateTime.Today;
+
+        public bool Vencida => Fecha.Date < Hoy.Date;
+
+        /// <summary>"Vencida 08/12", "Hoy", "Mañana" o "Vie 12/12".</summary>
+        public string TextoFecha
+        {
+            get
+            {
+                var dias = (Fecha.Date - Hoy.Date).Days;
+                if (dias < 0) return $"Vencida {Fecha:dd/MM}";
+                if (dias == 0) return "Hoy";
+                if (dias == 1) return "Mañana";
+                var cultura = new System.Globalization.CultureInfo("es-AR");
+                string dia = cultura.DateTimeFormat.GetAbbreviatedDayName(Fecha.DayOfWeek).TrimEnd('.');
+                return $"{char.ToUpper(dia[0])}{dia.Substring(1)} {Fecha:dd/MM}";
+            }
+        }
+
+        public string TextoMonto => "$ " + Helpers.DecimalExtensions.FormatMonto(Monto);
     }
 
     /// <summary>
@@ -107,6 +157,12 @@ namespace BudgetManager.Models.DTOs
         /// <summary>Cuotas sin pagar que vencen en los próximos 7 días y cuánto suman.</summary>
         public int CuotasSemana { get; set; }
         public decimal MontoSemana { get; set; }
+
+        /// <summary>Panel "Próximos vencimientos": las primeras cuotas por cobrar (vencidas y de los próximos 14 días).</summary>
+        public List<VencimientoProximoDto> ProximosVencimientos { get; set; } = new();
+
+        /// <summary>Total de cuotas que entrarían en el panel (para el "y N más").</summary>
+        public int TotalProximosVencimientos { get; set; }
     }
 
     public class CreatePresupuestoDto
